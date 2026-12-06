@@ -4,9 +4,10 @@
 
 **Преміальний ресторанний досвід — онлайн**
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![Flask](https://img.shields.io/badge/Flask-3.0-000000?style=for-the-badge&logo=flask)](https://flask.palletsprojects.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://postgresql.org)
+[![CI](https://github.com/GRU98/py-online-restaurant/actions/workflows/ci.yml/badge.svg)](https://github.com/GRU98/py-online-restaurant/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-C6A75E?style=for-the-badge)](LICENSE)
 
 <br>
@@ -36,7 +37,7 @@
 ##  Архітектура
 
 ```
-PythonProject12/
+py-online-restaurant/
 ├── online_restaurant.py      # Точка входу
 ├── online_restaurant_db.py   # SQLAlchemy моделі (Users, Menu, Orders, ...)
 ├── requirements.txt
@@ -74,8 +75,8 @@ PythonProject12/
 ### 1. Клонування та залежності
 
 ```bash
-git clone <repo-url>
-cd PythonProject12
+git clone https://github.com/GRU98/py-online-restaurant.git
+cd py-online-restaurant
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 pip install -r requirements.txt
@@ -83,7 +84,7 @@ pip install -r requirements.txt
 
 ### 2. Змінні середовища
 
-Створіть `.env` файл:
+Скопіюйте `.env.example` у `.env` та заповніть значення:
 
 ```env
 SECRET_KEY=your-secret-key-here
@@ -115,6 +116,27 @@ python online_restaurant.py
 ```
 
 Відкрийте **http://127.0.0.1:5000** 
+
+---
+
+### Docker (альтернатива)
+
+```bash
+cp .env.example .env   # заповніть PGPASSWORD, SECRET_KEY, ADMIN_PASSWORD
+docker compose up --build
+```
+
+Застосунок буде доступний на **http://127.0.0.1:8000**; міграції застосовуються автоматично.
+
+### Розробка
+
+```bash
+pip install -r requirements-dev.txt
+ruff check . && ruff format --check .
+pytest
+```
+
+Гілки та коміти — за Conventional Commits (`feat/…`, `fix/…`, `chore/…`); CI запускається на кожен PR, Dependabot оновлює залежності щотижня.
 
 ---
 
