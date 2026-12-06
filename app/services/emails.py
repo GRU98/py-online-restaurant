@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import os
 import smtplib
-from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from email.mime.base import MIMEBase
-from email import encoders
+from email.mime.text import MIMEText
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
@@ -97,7 +96,9 @@ def send_discount_email(to_email: str, item_name: str, old_price: float, new_pri
     msg.attach(MIMEText(html_body, "html", "utf-8"))
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.ehlo(); server.starttls(); server.ehlo()
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
             server.login(SMTP_USER, SMTP_PASS)
             server.sendmail(SMTP_USER, to_email, msg.as_string())
         return True
@@ -142,7 +143,9 @@ def send_password_reset_email(to_email: str, code: str) -> bool:
     msg.attach(MIMEText(html_body, "html", "utf-8"))
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.ehlo(); server.starttls(); server.ehlo()
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
             server.login(SMTP_USER, SMTP_PASS)
             server.sendmail(SMTP_USER, to_email, msg.as_string())
         return True
@@ -236,7 +239,9 @@ def send_admin_new_order_email(
 
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.ehlo(); server.starttls(); server.ehlo()
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
             server.login(SMTP_USER, SMTP_PASS)
             server.sendmail(SMTP_USER, ADMIN_EMAIL, msg.as_string())
         return True
@@ -308,7 +313,9 @@ def send_admin_new_reservation_email(
 
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.ehlo(); server.starttls(); server.ehlo()
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
             server.login(SMTP_USER, SMTP_PASS)
             server.sendmail(SMTP_USER, ADMIN_EMAIL, msg.as_string())
         return True
@@ -393,7 +400,9 @@ def send_invoice_email(to_email: str, subject: str, body_text: str, filename: st
 
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.ehlo(); server.starttls(); server.ehlo()
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
             server.login(SMTP_USER, SMTP_PASS)
             server.sendmail(SMTP_USER, to_email, msg.as_string())
         return True
