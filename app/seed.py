@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from online_restaurant_db import Base, Menu, RestaurantTable, Session, Users, engine
+from app.models import Base, Menu, RestaurantTable, Session, Users, engine
 
 ADMIN_NICKNAME = os.getenv("ADMIN_NICKNAME", "Admin")
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
