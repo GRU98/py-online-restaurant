@@ -23,16 +23,13 @@ PGDATABASE = os.getenv("PGDATABASE", "online_restaurant")
 PGUSER = quote_plus(PGUSER_RAW)
 PGPASSWORD = quote_plus(PGPASSWORD_RAW)
 
-DATABASE_URL = (
-    f"postgresql+psycopg2://{PGUSER}:{PGPASSWORD}@{PGHOST}:{PGPORT}/{PGDATABASE}"
-)
+DATABASE_URL = f"postgresql+psycopg2://{PGUSER}:{PGPASSWORD}@{PGHOST}:{PGPORT}/{PGDATABASE}"
 
 engine = create_engine(DATABASE_URL, echo=False, future=True)
 Session = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 class Base(DeclarativeBase):
-
     def create_db(self) -> None:
         Base.metadata.create_all(engine)
 
@@ -70,8 +67,13 @@ class Users(Base, UserMixin):
 
 
 MENU_CATEGORIES = [
-    "Бургери", "Гарніри", "Салати", "Напої",
-    "Молочні коктейлі", "Алкоголь", "Десерти",
+    "Бургери",
+    "Гарніри",
+    "Салати",
+    "Напої",
+    "Молочні коктейлі",
+    "Алкоголь",
+    "Десерти",
 ]
 
 
@@ -110,7 +112,9 @@ class RestaurantTable(Base):
     y: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     bookable: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    reservations: Mapped[list["Reservation"]] = relationship("Reservation", back_populates="table", cascade="all, delete-orphan")
+    reservations: Mapped[list["Reservation"]] = relationship(
+        "Reservation", back_populates="table", cascade="all, delete-orphan"
+    )
 
 
 RESERVATION_DURATION_HOURS = 5

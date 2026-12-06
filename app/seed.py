@@ -210,15 +210,15 @@ def seed_restaurant_tables() -> None:
         {"label": "D5", "capacity": 2, "zone": "main", "has_sofa": False, "x": 75, "y": 88},
         {"label": "D6", "capacity": 2, "zone": "main", "has_sofa": False, "x": 90, "y": 82},
         # бар (не бронюються)
-        {"label": "B1",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 22, "y": 8, "bookable": False},
-        {"label": "B2",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 27, "y": 8, "bookable": False},
-        {"label": "B3",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 32, "y": 8, "bookable": False},
-        {"label": "B4",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 37, "y": 8, "bookable": False},
-        {"label": "B5",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 42, "y": 8, "bookable": False},
-        {"label": "B6",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 47, "y": 8, "bookable": False},
-        {"label": "B7",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 53, "y": 8, "bookable": False},
-        {"label": "B8",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 58, "y": 8, "bookable": False},
-        {"label": "B9",  "capacity": 1, "zone": "bar", "has_sofa": False, "x": 63, "y": 8, "bookable": False},
+        {"label": "B1", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 22, "y": 8, "bookable": False},
+        {"label": "B2", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 27, "y": 8, "bookable": False},
+        {"label": "B3", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 32, "y": 8, "bookable": False},
+        {"label": "B4", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 37, "y": 8, "bookable": False},
+        {"label": "B5", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 42, "y": 8, "bookable": False},
+        {"label": "B6", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 47, "y": 8, "bookable": False},
+        {"label": "B7", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 53, "y": 8, "bookable": False},
+        {"label": "B8", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 58, "y": 8, "bookable": False},
+        {"label": "B9", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 63, "y": 8, "bookable": False},
         {"label": "B10", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 68, "y": 8, "bookable": False},
         {"label": "B11", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 73, "y": 8, "bookable": False},
         {"label": "B12", "capacity": 1, "zone": "bar", "has_sofa": False, "x": 78, "y": 8, "bookable": False},
@@ -227,9 +227,15 @@ def seed_restaurant_tables() -> None:
         if db.query(RestaurantTable).first():
             return
         for t in tables:
-            db.add(RestaurantTable(
-                label=t["label"], capacity=t["capacity"], zone=t["zone"],
-                has_sofa=t["has_sofa"], x=t["x"], y=t["y"],
-                bookable=t.get("bookable", True),
-            ))
+            db.add(
+                RestaurantTable(
+                    label=t["label"],
+                    capacity=t["capacity"],
+                    zone=t["zone"],
+                    has_sofa=t["has_sofa"],
+                    x=t["x"],
+                    y=t["y"],
+                    bookable=t.get("bookable", True),
+                )
+            )
         db.commit()

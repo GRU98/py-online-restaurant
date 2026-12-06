@@ -15,9 +15,7 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     d_lon = math.radians(lon2 - lon1)
     a = (
         math.sin(d_lat / 2) ** 2
-        + math.cos(math.radians(lat1))
-        * math.cos(math.radians(lat2))
-        * math.sin(d_lon / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(d_lon / 2) ** 2
     )
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return radius * c
@@ -56,11 +54,7 @@ def validate_nickname(nick: str) -> bool:
 
 
 def menu_item_to_dict(item, admin_nickname: str = "") -> dict[str, str | None]:
-    image_url = (
-        url_for("static", filename=f"menu/{item.file_name}")
-        if item.file_name
-        else None
-    )
+    image_url = url_for("static", filename=f"menu/{item.file_name}") if item.file_name else None
     return {
         "id": item.id,
         "name": item.name,

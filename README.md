@@ -278,15 +278,15 @@ alembic/
 from decimal import Decimal
 
 # float (неточно):
-0.1 + 0.2          # → 0.30000000000000004 
+0.1 + 0.2  # → 0.30000000000000004
 
 # Decimal (точно):
-Decimal("0.1") + Decimal("0.2")  # → Decimal('0.3') 
+Decimal("0.1") + Decimal("0.2")  # → Decimal('0.3')
 
 # У проєкті — розрахунок знижки:
 price = Decimal("149.90")
 discount = price * Decimal("0.15")  # точно 22.485, не 22.48499999...
-final = price - discount             # точно 127.415
+final = price - discount  # точно 127.415
 ```
 
 Використовується при розрахунку цін, знижок, сум замовлень та інвойсів.
@@ -308,10 +308,10 @@ _NICK_RE = re.compile(r"^[a-zA-Zа-яА-ЯіІїЇєЄґҐ0-9_\- ]{2,30}$")
 _EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
 
 # Перевірка:
-_NICK_RE.match("Іван_123")    #  підходить
-_NICK_RE.match("@hacker!")    #  заборонені символи
+_NICK_RE.match("Іван_123")  #  підходить
+_NICK_RE.match("@hacker!")  #  заборонені символи
 _EMAIL_RE.match("user@gmail.com")  # ✅
-_EMAIL_RE.match("not-an-email")    # ❌
+_EMAIL_RE.match("not-an-email")  # ❌
 ```
 
 Перевірка відбувається **до** збереження в БД — якщо введення не відповідає патерну, сервер одразу відхиляє запит. Це захищає від SQL-ін'єкцій та некоректних даних.
@@ -361,14 +361,14 @@ msg = MIMEMultipart("alternative")  # "alternative" = клієнт обирає 
 msg["Subject"] = "СМАКОК — Код підтвердження"
 msg["From"] = "restaurant@gmail.com"
 msg["To"] = "user@gmail.com"
-msg.attach(MIMEText("Ваш код: 4821", "plain", "utf-8"))      # для старих клієнтів
+msg.attach(MIMEText("Ваш код: 4821", "plain", "utf-8"))  # для старих клієнтів
 msg.attach(MIMEText("<div>...красивий HTML...</div>", "html", "utf-8"))  # для сучасних
 
 # Відправка через Gmail з TLS-шифруванням
 with smtplib.SMTP("smtp.gmail.com", 587) as server:
-    server.ehlo()               # привітання з сервером
-    server.starttls()           # перехід на шифроване з'єднання (TLS)
-    server.ehlo()               # повторне привітання після шифрування
+    server.ehlo()  # привітання з сервером
+    server.starttls()  # перехід на шифроване з'єднання (TLS)
+    server.ehlo()  # повторне привітання після шифрування
     server.login(user, app_password)  # авторизація (App Password, не основний пароль!)
     server.sendmail(from_addr, to_addr, msg.as_string())  # відправка
 ```
