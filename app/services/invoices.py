@@ -45,14 +45,18 @@ def build_order_invoice_html(order, price_lookup: dict) -> str:
         items_total += subtotal
         rows += f"<tr><td>{name}</td><td>{qty}</td><td>{price:.0f} грн</td><td>{subtotal:.0f} грн</td></tr>\n"
 
-    notes_row = f'<div class="label">Коментар</div><div class="value">{order.delivery_notes}</div>' if order.delivery_notes else ""
+    notes_row = (
+        f'<div class="label">Коментар</div><div class="value">{order.delivery_notes}</div>'
+        if order.delivery_notes
+        else ""
+    )
 
     penalty = round(max((order.total_cost or 0) - items_total, 0), 2)
     penalty_row = ""
     if penalty >= 0.01:
         penalty_row = (
-            f"<tr class=\"penalty-row\"><td colspan=\"3\" style=\"text-align:right;color:#c0392b;font-weight:600;\">"
-            f"⚡ Штраф за прострочене скасування</td><td class=\"amount\" style=\"color:#c0392b;\">{penalty:.0f} грн</td></tr>\n"
+            f'<tr class="penalty-row"><td colspan="3" style="text-align:right;color:#c0392b;font-weight:600;">'
+            f'⚡ Штраф за прострочене скасування</td><td class="amount" style="color:#c0392b;">{penalty:.0f} грн</td></tr>\n'
         )
 
     grand_total = items_total + penalty
@@ -102,7 +106,11 @@ def build_reservation_invoice_html(reservation) -> str:
     res_end = reservation.time_end.strftime("%H:%M")
     table_label = reservation.table.label if reservation.table else "—"
     table_cap = reservation.table.capacity if reservation.table else "—"
-    status_badge = '<span class="badge badge-red">Скасовано</span>' if reservation.cancelled else '<span class="badge badge-green">Активне</span>'
+    status_badge = (
+        '<span class="badge badge-red">Скасовано</span>'
+        if reservation.cancelled
+        else '<span class="badge badge-green">Активне</span>'
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="uk">

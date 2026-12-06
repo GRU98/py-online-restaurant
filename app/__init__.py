@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import functools
 import os
+import secrets
 import threading
 import uuid
-import secrets
-import requests
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Dict, Optional
+from typing import Any
 
+import requests
+from dotenv import load_dotenv
 from flask import (
     Flask,
     abort,
@@ -21,47 +22,65 @@ from flask import (
     session,
     url_for,
 )
-from flask_login import (LoginManager, current_user, login_required,
-                         login_user, logout_user)
+from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 
-from dotenv import load_dotenv
 load_dotenv()
 
-from online_restaurant_db import (
-    Base, Session, Users, Menu, Orders, Reservation,
-    RestaurantTable, ChatMessage, Review, engine,
-    MENU_CATEGORIES, RESERVATION_DURATION_HOURS, RESERVATION_PREPAYMENT,
-)
 import jwt as pyjwt
-from sqlalchemy.orm import joinedload
 from flask_caching import Cache
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
 
 from app.config import (
-    APP_NAME, ADMIN_NICKNAME, ADMIN_PASSWORD,
-    UPLOAD_FOLDER, VENUE_COORDS, VENUE_RADIUS_KM,
+    ADMIN_NICKNAME,
     ALLOWED_IMAGE_EXTENSIONS,
+    APP_NAME,
+    UPLOAD_FOLDER,
+    VENUE_COORDS,
+    VENUE_RADIUS_KM,
 )
 from app.services.emails import (
-    send_verification_email, send_discount_email,
-    send_password_reset_email, send_invoice_email,
-    send_admin_new_order_email, send_admin_new_reservation_email,
+    send_admin_new_order_email,
+    send_admin_new_reservation_email,
     send_birthday_email,
+    send_invoice_email,
+    send_password_reset_email,
+    send_verification_email,
 )
 from app.services.invoices import build_order_invoice_html, build_reservation_invoice_html
 from app.utils import (
-    haversine_km, geocode_address, normalize_price,
-    validate_email as _validate_email,
-    validate_nickname as _validate_nickname,
-    menu_item_to_dict, order_to_dict, reservation_to_dict,
+    geocode_address,
+    haversine_km,
+    menu_item_to_dict,
+    normalize_price,
+    order_to_dict,
+    reservation_to_dict,
 )
-from app.seed import ensure_admin_exists, seed_initial_menu, seed_restaurant_tables
+from app.utils import (
+    validate_email as _validate_email,
+)
+from app.utils import (
+    validate_nickname as _validate_nickname,
+)
+from online_restaurant_db import (
+    MENU_CATEGORIES,
+    RESERVATION_DURATION_HOURS,
+    RESERVATION_PREPAYMENT,
+    ChatMessage,
+    Menu,
+    Orders,
+    Reservation,
+    RestaurantTable,
+    Review,
+    Session,
+    Users,
+)
 
 # батчева розсилка знижок
 
-_pending_discounts: list[Dict[str, Any]] = []
+_pending_discounts: list[dict[str, Any]] = []
 _pending_discounts_lock = threading.Lock()
 _discount_sender_started = False
 
@@ -71,9 +90,11 @@ _last_birthday_check_date = None
 
 NOMINATIM_HEADERS = {"User-Agent": "SmakokRestaurant/1.0"}
 
+
 # знижки таймінг
 def _discount_email_worker() -> None:
     import time
+
     while True:
         time.sleep(30)  # 5
         with _pending_discounts_lock:
@@ -83,11 +104,15 @@ def _discount_email_worker() -> None:
             _pending_discounts.clear()
 
         with Session() as db:
-            subscribers = db.query(Users.email).filter(
-                Users.newsletter_opt_in.is_(True),
-                Users.is_verified.is_(True),
-                Users.nickname != ADMIN_NICKNAME,
-            ).all()
+            subscribers = (
+                db.query(Users.email)
+                .filter(
+                    Users.newsletter_opt_in.is_(True),
+                    Users.is_verified.is_(True),
+                    Users.nickname != ADMIN_NICKNAME,
+                )
+                .all()
+            )
 
         if not subscribers:
             continue
@@ -100,23 +125,24 @@ def _discount_email_worker() -> None:
 
 
 def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
-    from app.services.emails import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
     import smtplib
     from email.mime.multipart import MIMEMultipart
     from email.mime.text import MIMEText
+
+    from app.services.emails import SMTP_HOST, SMTP_PASS, SMTP_PORT, SMTP_USER
 
     items_html = ""
     items_text = ""
     for d in discounts:
         items_html += (
-            f'<tr>'
+            f"<tr>"
             f'<td style="padding:10px 14px;border-bottom:1px solid rgba(198,167,94,0.1);color:#e8e0d0;font-size:14px;">{d["name"]}</td>'
             f'<td style="padding:10px 14px;border-bottom:1px solid rgba(198,167,94,0.1);text-align:right;">'
             f'<span style="text-decoration:line-through;color:#5C5C55;font-size:0.85em;margin-right:8px;">{d["original_price"]:.0f} грн</span>'
             f'<strong style="color:#C6A75E;font-size:1.1em;">{d["new_price"]:.0f} грн</strong></td>'
             f'<td style="padding:10px 14px;border-bottom:1px solid rgba(198,167,94,0.1);text-align:center;">'
             f'<span style="background:rgba(192,57,43,0.15);color:#E74C3C;padding:3px 10px;border-radius:12px;font-weight:700;font-size:0.9em;">-{d["percent"]}%</span></td>'
-            f'</tr>'
+            f"</tr>"
         )
         items_text += f"  • {d['name']}: {d['original_price']:.0f} → {d['new_price']:.0f} грн (-{d['percent']}%)\n"
 
@@ -130,24 +156,24 @@ def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;">СМАКОК</div>'
         '<div style="color:#5C5C55;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-top:6px;">Преміальний ресторанний досвід</div>'
-        '</div>'
+        "</div>"
         '<div style="padding:32px;">'
         '<p style="font-size:18px;color:#E74C3C;font-weight:700;text-align:center;margin:0 0 20px;">🔥 '
-        + ('Нова знижка!' if len(discounts) == 1 else f'{len(discounts)} нових знижок!') +
-        '</p>'
+        + ("Нова знижка!" if len(discounts) == 1 else f"{len(discounts)} нових знижок!")
+        + "</p>"
         '<table style="width:100%;border-collapse:collapse;">'
-        '<thead><tr>'
+        "<thead><tr>"
         '<th style="padding:10px 14px;text-align:left;color:#C6A75E;font-size:12px;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(198,167,94,0.2);">Страва</th>'
         '<th style="padding:10px 14px;text-align:right;color:#C6A75E;font-size:12px;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(198,167,94,0.2);">Ціна</th>'
         '<th style="padding:10px 14px;text-align:center;color:#C6A75E;font-size:12px;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(198,167,94,0.2);">Знижка</th>'
-        '</tr></thead>'
-        f'<tbody>{items_html}</tbody>'
-        '</table>'
+        "</tr></thead>"
+        f"<tbody>{items_html}</tbody>"
+        "</table>"
         '<p style="text-align:center;margin:24px 0 0;font-size:13px;color:#5C5C55;">Поспішайте скористатися пропозицією!</p>'
-        '</div>'
+        "</div>"
         '<div style="padding:16px 32px;text-align:center;border-top:1px solid rgba(198,167,94,0.08);">'
         '<p style="font-size:11px;color:#3A3A35;margin:0;">© СМАКОК — Харків, Французький бульвар</p>'
-        '</div></div>'
+        "</div></div>"
     )
 
     msg = MIMEMultipart("alternative")
@@ -158,7 +184,9 @@ def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-        server.ehlo(); server.starttls(); server.ehlo()
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
         server.login(SMTP_USER, SMTP_PASS)
         server.sendmail(SMTP_USER, to_email, msg.as_string())
 
@@ -166,52 +194,57 @@ def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
 def _birthday_checker_worker() -> None:
     """Фоновий процес для перевірки днів народження та відправки привітального email."""
     import time
+
     global _last_birthday_check_date
-    
+
     while True:
         today = datetime.now().date()
-        
+
         # перевіряємо чи вже перевіряли сьогодні
         if _last_birthday_check_date != today:
             _last_birthday_check_date = today
-            
+
             try:
                 with Session() as db:
                     # знаходимо користувачів, у яких сьогодні день народження
-                    users_with_birthday = db.query(Users).filter(
-                        Users.date_of_birth.isnot(None),
-                        Users.is_verified.is_(True),
-                        Users.nickname != ADMIN_NICKNAME,
-                    ).all()
-                    
+                    users_with_birthday = (
+                        db.query(Users)
+                        .filter(
+                            Users.date_of_birth.isnot(None),
+                            Users.is_verified.is_(True),
+                            Users.nickname != ADMIN_NICKNAME,
+                        )
+                        .all()
+                    )
+
                     for user in users_with_birthday:
                         if user.date_of_birth.month == today.month and user.date_of_birth.day == today.day:
                             # відправляємо привітальний email (тільки якщо ще не відправляли сьогодні)
                             if not user.birthday_discount_active:
-                                user.birthday_discount_active = True  # використовуємо як прапорець "email відправлено сьогодні"
-                                
+                                user.birthday_discount_active = (
+                                    True  # використовуємо як прапорець "email відправлено сьогодні"
+                                )
+
                                 threading.Thread(
-                                    target=send_birthday_email,
-                                    args=(user.email, user.nickname),
-                                    daemon=True
+                                    target=send_birthday_email, args=(user.email, user.nickname), daemon=True
                                 ).start()
-                                
+
                                 print(f"[BIRTHDAY] Sent birthday email to {user.nickname} ({user.email})")
-                    
+
                     # скидаємо прапорець для користувачів, у яких день народження вже минув
-                    users_to_reset = db.query(Users).filter(
-                        Users.birthday_discount_active.is_(True)
-                    ).all()
-                    
+                    users_to_reset = db.query(Users).filter(Users.birthday_discount_active.is_(True)).all()
+
                     for user in users_to_reset:
-                        if user.date_of_birth and not (user.date_of_birth.month == today.month and user.date_of_birth.day == today.day):
+                        if user.date_of_birth and not (
+                            user.date_of_birth.month == today.month and user.date_of_birth.day == today.day
+                        ):
                             user.birthday_discount_active = False
-                    
+
                     db.commit()
-            
+
             except Exception as e:
                 print(f"[BIRTHDAY CHECKER ERROR] {e}")
-        
+
         time.sleep(3600)  # перевірка кожну годину
 
 
@@ -255,8 +288,7 @@ app.config["CACHE_TYPE"] = "SimpleCache"
 app.config["CACHE_DEFAULT_TIMEOUT"] = 86400
 
 cache = Cache(app)
-limiter = Limiter(get_remote_address, app=app, default_limits=["200 per minute"],
-                  storage_uri="memory://")
+limiter = Limiter(get_remote_address, app=app, default_limits=["200 per minute"], storage_uri="memory://")
 
 login_manager = LoginManager()
 login_manager.login_view = "login"
@@ -284,15 +316,12 @@ def inject_defaults():
     if current_user.is_authenticated:
         with Session() as db:
             has_reservations = (
-                db.query(Reservation.id)
-                .filter(Reservation.user_id == current_user.id)
-                .first()
-                is not None
+                db.query(Reservation.id).filter(Reservation.user_id == current_user.id).first() is not None
             )
-    
+
     return {
         "app_name": APP_NAME,
-        "current_year": datetime.now(timezone.utc).year,
+        "current_year": datetime.now(UTC).year,
         "logged_user": current_user if current_user.is_authenticated else None,
         "is_admin": current_user.is_authenticated and current_user.nickname == ADMIN_NICKNAME
         if current_user.is_authenticated
@@ -302,7 +331,7 @@ def inject_defaults():
     }
 
 
-def build_session_payload() -> Dict[str, Optional[Dict[str, str]]]:
+def build_session_payload() -> dict[str, dict[str, str] | None]:
     user_payload = None
     if current_user.is_authenticated:
         user_payload = {
@@ -320,6 +349,7 @@ def build_session_payload() -> Dict[str, Optional[Dict[str, str]]]:
 
 
 # middleware
+
 
 @app.before_request
 def _before_request_security() -> None:
@@ -351,6 +381,7 @@ def security_headers(response):
 
 # хелпери
 
+
 def validate_csrf(form_token: str) -> bool:
     return bool(form_token and session.get("csrf_token") == form_token)
 
@@ -361,7 +392,7 @@ def _ensure_csrf_header() -> None:
         abort(403, description="CSRF token missing or invalid")
 
 
-def _require_json() -> Dict[str, Any]:
+def _require_json() -> dict[str, Any]:
     data = request.get_json(silent=True)
     if data is None:
         abort(400, description="Очікується JSON-тіло запиту")
@@ -387,18 +418,18 @@ def admin_required(f):
             flash("Доступ дозволено лише адміністратору.", "danger")
             return redirect(url_for("home"))
         return f(*args, **kwargs)
+
     return decorated
 
 
 # роути — головна / сесія
 
+
 @app.route("/")
 @app.route("/home")
 def home():
     with Session() as db:
-        highlights = (
-            db.query(Menu).filter(Menu.active.is_(True)).order_by(Menu.price.asc()).limit(3).all()
-        )
+        highlights = db.query(Menu).filter(Menu.active.is_(True)).order_by(Menu.price.asc()).limit(3).all()
     return render_template("home.html", app_name=APP_NAME, highlights=highlights)
 
 
@@ -424,6 +455,7 @@ def api_csrf_token():
 
 
 # роути — авторизація
+
 
 @app.route("/api/auth/login", methods=["POST"])
 @limiter.limit("5 per minute")
@@ -465,11 +497,7 @@ def api_register():
         abort(400, description="Некоректний формат email")
 
     with Session() as db:
-        duplicate = (
-            db.query(Users)
-            .filter((Users.nickname == nickname) | (Users.email == email))
-            .first()
-        )
+        duplicate = db.query(Users).filter((Users.nickname == nickname) | (Users.email == email)).first()
         if duplicate:
             abort(409, description="Користувач із такими даними вже існує")
 
@@ -515,16 +543,12 @@ def register():
             return jsonify({"error": "Некоректний формат email."}), 400
 
         with Session() as db:
-            duplicate = (
-                db.query(Users)
-                .filter((Users.email == email) | (Users.nickname == nickname))
-                .first()
-            )
+            duplicate = db.query(Users).filter((Users.email == email) | (Users.nickname == nickname)).first()
             if duplicate:
                 if not duplicate.is_verified and duplicate.email == email:
                     code = str(secrets.randbelow(9000) + 1000)
                     duplicate.verification_code = code
-                    duplicate.code_expiry = datetime.now(timezone.utc) + timedelta(minutes=1)
+                    duplicate.code_expiry = datetime.now(UTC) + timedelta(minutes=1)
                     db.commit()
                     send_verification_email(email, code)
                     return jsonify({"ok": True, "email": email, "message": "Код надіслано повторно."})
@@ -536,7 +560,7 @@ def register():
                 nickname=nickname,
                 email=email,
                 verification_code=code,
-                code_expiry=datetime.now(timezone.utc) + timedelta(minutes=1),
+                code_expiry=datetime.now(UTC) + timedelta(minutes=1),
                 is_verified=False,
                 newsletter_opt_in=newsletter,
             )
@@ -574,7 +598,7 @@ def verify_email():
         if user.verification_code != code:
             return jsonify({"error": "Невірний код. Спробуйте ще раз."}), 400
 
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений. Зареєструйтесь повторно."}), 400
 
         user.is_verified = True
@@ -629,6 +653,7 @@ def logout():
 
 # роути — меню
 
+
 @app.route("/api/menu", methods=["GET"])
 def api_menu():
     with Session() as db:
@@ -679,7 +704,7 @@ def test_basket():
 # роути — замовлення
 
 
-def _check_delivery_distance(address: str, coords: Optional[tuple[float, float]] = None):
+def _check_delivery_distance(address: str, coords: tuple[float, float] | None = None):
     if coords is None:
         coords = geocode_address(address)
         if coords is None:
@@ -700,9 +725,9 @@ def api_address_suggest():
     query = request.args.get("q", "").strip()
     if len(query) < 3:
         return jsonify([])
-    
+
     try:
-        url = f"https://nominatim.openstreetmap.org/search"
+        url = "https://nominatim.openstreetmap.org/search"
         params = {
             "q": query,
             "format": "json",
@@ -713,43 +738,45 @@ def api_address_suggest():
         response = requests.get(url, params=params, headers=NOMINATIM_HEADERS, timeout=5)
         response.raise_for_status()
         data = response.json()
-        
+
         suggestions = []
         for item in data:
             address_parts = []
             addr = item.get("address", {})
-            
+
             # будуємо читабельну адресу
             road = addr.get("road") or addr.get("pedestrian") or addr.get("footway")
             house = addr.get("house_number")
             suburb = addr.get("suburb") or addr.get("neighbourhood") or addr.get("quarter")
             city = addr.get("city") or addr.get("town") or addr.get("village") or addr.get("municipality")
             state = addr.get("state")
-            
+
             if road:
                 if house:
                     address_parts.append(f"{road}, {house}")
                 else:
                     address_parts.append(road)
-            
+
             if suburb and suburb != city:
                 address_parts.append(suburb)
-            
+
             if city:
                 address_parts.append(city)
             elif state:
                 address_parts.append(state)
-            
+
             display_name = ", ".join(address_parts) if address_parts else item.get("display_name", "")
-            
-            suggestions.append({
-                "displayName": display_name,
-                "lat": float(item.get("lat", 0)),
-                "lon": float(item.get("lon", 0)),
-            })
-        
+
+            suggestions.append(
+                {
+                    "displayName": display_name,
+                    "lat": float(item.get("lat", 0)),
+                    "lon": float(item.get("lon", 0)),
+                }
+            )
+
         return jsonify(suggestions)
-    
+
     except Exception as e:
         print(f"[ADDRESS SUGGEST ERROR] {e}")
         return jsonify([])
@@ -766,7 +793,7 @@ def api_check_address():
 
     lat_val = payload.get("lat")
     lon_val = payload.get("lon")
-    coords_override: Optional[tuple[float, float]] = None
+    coords_override: tuple[float, float] | None = None
     if lat_val is not None and lon_val is not None:
         try:
             coords_override = (float(lat_val), float(lon_val))
@@ -778,11 +805,13 @@ def api_check_address():
         return jsonify({"ok": False, "error": "Не вдалося визначити адресу. Перевірте правильність."}), 400
 
     if dist > VENUE_RADIUS_KM:
-        return jsonify({
-            "ok": False,
-            "error": f"Ви не в зоні досяжності доставки ({dist:.1f} км). Максимум — {VENUE_RADIUS_KM:.0f} км.",
-            "distance_km": round(dist, 1),
-        }), 400
+        return jsonify(
+            {
+                "ok": False,
+                "error": f"Ви не в зоні досяжності доставки ({dist:.1f} км). Максимум — {VENUE_RADIUS_KM:.0f} км.",
+                "distance_km": round(dist, 1),
+            }
+        ), 400
 
     response = {"ok": True, "distance_km": round(dist, 1)}
     if coords:
@@ -814,15 +843,11 @@ def api_orders():
 
     with Session() as db:
         names = [str(row.get("name")) for row in items if row.get("name")]
-        menu_items = (
-            db.query(Menu)
-            .filter(Menu.active.is_(True), Menu.name.in_(names))
-            .all()
-        )
+        menu_items = db.query(Menu).filter(Menu.active.is_(True), Menu.name.in_(names)).all()
 
         prices = {item.name: Decimal(str(item.price)) for item in menu_items}
 
-        order_list: Dict[str, int] = {}
+        order_list: dict[str, int] = {}
         for row in items:
             name = row.get("name")
             qty = row.get("quantity", 1)
@@ -857,9 +882,12 @@ def api_orders():
         if dist is None:
             abort(400, description="Не вдалося визначити адресу. Перевірте правильність.")
         if dist > VENUE_RADIUS_KM:
-            abort(400, description=f"Ви не в зоні досяжності доставки ({dist:.1f} км). Максимум — {VENUE_RADIUS_KM:.0f} км.")
+            abort(
+                400,
+                description=f"Ви не в зоні досяжності доставки ({dist:.1f} км). Максимум — {VENUE_RADIUS_KM:.0f} км.",
+            )
 
-        order_time = datetime.now(timezone.utc)
+        order_time = datetime.now(UTC)
         invoice_num = f"INV-{order_time.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
 
         new_order = Orders(
@@ -981,7 +1009,7 @@ def create_order():
 
             total_with_penalty = total + penalty_due
 
-            order_time = datetime.now(timezone.utc)
+            order_time = datetime.now(UTC)
             invoice_num = f"INV-{order_time.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
 
             new_order = Orders(
@@ -1032,6 +1060,7 @@ def create_order():
                     attachment_html=invoice_html,
                 )
                 send_admin_new_order_email(**admin_order_data)
+
             threading.Thread(target=_send, daemon=True).start()
 
             cache.delete("order_trends")
@@ -1068,8 +1097,7 @@ def my_order(id: int):
         menu_items = db.query(Menu).filter(Menu.name.in_(order.order_list.keys())).all()
         price_lookup = {item.name: Decimal(str(item.price)) for item in menu_items}
         total_price = sum(
-            price_lookup.get(name, Decimal("0")) * Decimal(str(quantity))
-            for name, quantity in order.order_list.items()
+            price_lookup.get(name, Decimal("0")) * Decimal(str(quantity)) for name, quantity in order.order_list.items()
         )
 
     owns_order = order.user_id == current_user.id
@@ -1140,15 +1168,26 @@ def invoice(order_id: int):
 
 # роути — бронювання
 
+
 @app.route("/api/tables", methods=["GET"])
 def api_tables():
     with Session() as db:
         tables = db.query(RestaurantTable).order_by(RestaurantTable.id).all()
-        return jsonify([{
-            "id": t.id, "label": t.label, "capacity": t.capacity,
-            "zone": t.zone, "hasSofa": t.has_sofa,
-            "x": t.x, "y": t.y, "bookable": t.bookable,
-        } for t in tables])
+        return jsonify(
+            [
+                {
+                    "id": t.id,
+                    "label": t.label,
+                    "capacity": t.capacity,
+                    "zone": t.zone,
+                    "hasSofa": t.has_sofa,
+                    "x": t.x,
+                    "y": t.y,
+                    "bookable": t.bookable,
+                }
+                for t in tables
+            ]
+        )
 
 
 @app.route("/api/tables/availability", methods=["GET"])
@@ -1211,12 +1250,16 @@ def api_reservations():
         if not table or not table.bookable:
             abort(400, description="Цей столик не можна забронювати")
 
-        conflict = db.query(Reservation).filter(
-            Reservation.table_id == table_id,
-            Reservation.time_start < booking_end,
-            Reservation.time_end > booking_start,
-            Reservation.cancelled.is_(False),
-        ).first()
+        conflict = (
+            db.query(Reservation)
+            .filter(
+                Reservation.table_id == table_id,
+                Reservation.time_start < booking_end,
+                Reservation.time_end > booking_start,
+                Reservation.cancelled.is_(False),
+            )
+            .first()
+        )
         if conflict:
             abort(409, description="Цей столик вже зайнятий на обраний час")
 
@@ -1232,7 +1275,7 @@ def api_reservations():
         db.add(reservation)
         db.commit()
         db.refresh(reservation)
-        reservation.table  # load relationship
+        _ = reservation.table  # load relationship
 
         invoice_html = build_reservation_invoice_html(reservation)
         user_email = current_user.email
@@ -1266,6 +1309,7 @@ def api_reservations():
                 attachment_html=invoice_html,
             )
             send_admin_new_reservation_email(**admin_res_data)
+
         threading.Thread(target=_send_res, daemon=True).start()
 
         result = reservation_to_dict(reservation)
@@ -1300,16 +1344,20 @@ def api_reservation_cancel(reservation_id: int):
     with Session() as db:
         reservation = (
             db.query(Reservation)
-            .filter(Reservation.id == reservation_id, Reservation.user_id == current_user.id, Reservation.cancelled.is_(False))
+            .filter(
+                Reservation.id == reservation_id,
+                Reservation.user_id == current_user.id,
+                Reservation.cancelled.is_(False),
+            )
             .first()
         )
         if not reservation:
             return jsonify({"error": "Бронювання не знайдено"}), 404
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         booking_start = reservation.time_start
         if booking_start.tzinfo is None:
-            booking_start = booking_start.replace(tzinfo=timezone.utc)
+            booking_start = booking_start.replace(tzinfo=UTC)
         diff = booking_start - now
         free_cancel = diff.total_seconds() >= 86400  # 24 hours
 
@@ -1326,11 +1374,13 @@ def api_reservation_cancel(reservation_id: int):
         db.add(reservation)
         db.commit()
 
-        return jsonify({
-            "ok": True,
-            "refunded": free_cancel,
-            "penalty": 0 if free_cancel else RESERVATION_PREPAYMENT,
-        })
+        return jsonify(
+            {
+                "ok": True,
+                "refunded": free_cancel,
+                "penalty": 0 if free_cancel else RESERVATION_PREPAYMENT,
+            }
+        )
 
 
 @app.route("/invoice/reservation/<int:res_id>")
@@ -1338,10 +1388,7 @@ def api_reservation_cancel(reservation_id: int):
 def invoice_reservation(res_id: int):
     with Session() as db:
         reservation = (
-            db.query(Reservation)
-            .options(joinedload(Reservation.table))
-            .filter(Reservation.id == res_id)
-            .first()
+            db.query(Reservation).options(joinedload(Reservation.table)).filter(Reservation.id == res_id).first()
         )
         if not reservation:
             abort(404)
@@ -1374,6 +1421,7 @@ def my_reservations():
 
 
 # роути — адмін
+
 
 @app.route("/api/admin/menu", methods=["GET", "POST"])
 def api_admin_menu():
@@ -1476,13 +1524,9 @@ def api_admin_users():
     _ensure_admin()
 
     with Session() as db:
-        users = (
-            db.query(Users)
-            .order_by(Users.id.asc())
-            .all()
-        )
+        users = db.query(Users).order_by(Users.id.asc()).all()
 
-    def user_to_dict(user: Users) -> Dict[str, Any]:
+    def user_to_dict(user: Users) -> dict[str, Any]:
         return {
             "id": user.id,
             "nickname": user.nickname,
@@ -1672,12 +1716,7 @@ def edit_position(pos_id: int):
 @admin_required
 def orders_check():
     with Session() as db:
-        all_orders = (
-            db.query(Orders)
-            .options(joinedload(Orders.user))
-            .order_by(Orders.order_time.desc())
-            .all()
-        )
+        all_orders = db.query(Orders).options(joinedload(Orders.user)).order_by(Orders.order_time.desc()).all()
 
     return render_template("admin/orders_check.html", all_orders=all_orders)
 
@@ -1757,12 +1796,14 @@ def api_admin_discount(item_id: int):
 
         _pending_discounts_lock.acquire()
         try:
-            _pending_discounts.append({
-                "name": item.name,
-                "original_price": item.original_price,
-                "new_price": new_price,
-                "percent": percent,
-            })
+            _pending_discounts.append(
+                {
+                    "name": item.name,
+                    "original_price": item.original_price,
+                    "new_price": new_price,
+                    "percent": percent,
+                }
+            )
         finally:
             _pending_discounts_lock.release()
 
@@ -1778,6 +1819,7 @@ def api_clear_trends_cache():
 
 
 # обробка помилок
+
 
 @app.errorhandler(404)
 def not_found(_):
@@ -1801,13 +1843,13 @@ def generate_jwt(user_id: int, nickname: str) -> str:
     payload = {
         "user_id": user_id,
         "nickname": nickname,
-        "exp": datetime.now(timezone.utc).timestamp() + JWT_EXP_HOURS * 3600,
-        "iat": datetime.now(timezone.utc).timestamp(),
+        "exp": datetime.now(UTC).timestamp() + JWT_EXP_HOURS * 3600,
+        "iat": datetime.now(UTC).timestamp(),
     }
     return pyjwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
-def decode_jwt(token: str) -> Optional[Dict[str, Any]]:
+def decode_jwt(token: str) -> dict[str, Any] | None:
     try:
         return pyjwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except (pyjwt.ExpiredSignatureError, pyjwt.InvalidTokenError):
@@ -1818,9 +1860,14 @@ def decode_jwt(token: str) -> Optional[Dict[str, Any]]:
 def attach_jwt_after_login(response):
     if current_user.is_authenticated:
         token = generate_jwt(current_user.id, current_user.nickname)
-        response.set_cookie("jwt_token", token, httponly=True, samesite="Strict",
-                            max_age=JWT_EXP_HOURS * 3600,
-                            secure=os.getenv("FLASK_ENV") == "production")
+        response.set_cookie(
+            "jwt_token",
+            token,
+            httponly=True,
+            samesite="Strict",
+            max_age=JWT_EXP_HOURS * 3600,
+            secure=os.getenv("FLASK_ENV") == "production",
+        )
     elif "jwt_token" in request.cookies:
         response.delete_cookie("jwt_token")
     return response
@@ -1831,7 +1878,7 @@ def inject_jwt():
     return {"jwt_token_value": ""}
 
 
-def get_user_from_jwt() -> Optional[Users]:
+def get_user_from_jwt() -> Users | None:
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     if not token:
         token = request.cookies.get("jwt_token", "")
@@ -1855,6 +1902,7 @@ def get_user_from_jwt() -> Optional[Users]:
 
 # роути чата
 
+
 @app.route("/api/chat/unread", methods=["GET"])
 def api_chat_unread():
     user = get_user_from_jwt()
@@ -1863,16 +1911,24 @@ def api_chat_unread():
     is_admin = user.nickname == ADMIN_NICKNAME
     with Session() as db:
         if is_admin:
-            count = db.query(ChatMessage).filter(
-                ChatMessage.is_admin.is_(False),
-                ChatMessage.read.is_(False),
-            ).count()
+            count = (
+                db.query(ChatMessage)
+                .filter(
+                    ChatMessage.is_admin.is_(False),
+                    ChatMessage.read.is_(False),
+                )
+                .count()
+            )
         else:
-            count = db.query(ChatMessage).filter(
-                ChatMessage.user_id == user.id,
-                ChatMessage.is_admin.is_(True),
-                ChatMessage.read.is_(False),
-            ).count()
+            count = (
+                db.query(ChatMessage)
+                .filter(
+                    ChatMessage.user_id == user.id,
+                    ChatMessage.is_admin.is_(True),
+                    ChatMessage.read.is_(False),
+                )
+                .count()
+            )
     return jsonify({"count": count})
 
 
@@ -1882,13 +1938,16 @@ def api_chat_users():
     if not user or user.nickname != ADMIN_NICKNAME:
         return jsonify({"error": "Forbidden"}), 403
     with Session() as db:
-        from sqlalchemy import func, case, and_
+        from sqlalchemy import and_, case, func
+
         user_chats = (
             db.query(
                 ChatMessage.user_id,
                 Users.nickname,
                 func.max(ChatMessage.created_at).label("last_msg"),
-                func.sum(case((and_(ChatMessage.read.is_(False), ChatMessage.is_admin.is_(False)), 1), else_=0)).label("unread"),
+                func.sum(case((and_(ChatMessage.read.is_(False), ChatMessage.is_admin.is_(False)), 1), else_=0)).label(
+                    "unread"
+                ),
             )
             .join(Users, Users.id == ChatMessage.user_id)
             .filter(ChatMessage.user_id != user.id)
@@ -1898,12 +1957,14 @@ def api_chat_users():
         )
         result = []
         for row in user_chats:
-            result.append({
-                "user_id": row.user_id,
-                "nickname": row.nickname,
-                "last_msg": row.last_msg.strftime("%d.%m %H:%M") if row.last_msg else "",
-                "unread": int(row.unread or 0),
-            })
+            result.append(
+                {
+                    "user_id": row.user_id,
+                    "nickname": row.nickname,
+                    "last_msg": row.last_msg.strftime("%d.%m %H:%M") if row.last_msg else "",
+                    "unread": int(row.unread or 0),
+                }
+            )
     return jsonify(result)
 
 
@@ -1939,12 +2000,14 @@ def api_chat_get(target_user_id):
         db.commit()
         result = []
         for m in messages:
-            result.append({
-                "id": m.id,
-                "text": m.text,
-                "is_admin": m.is_admin,
-                "created_at": m.created_at.strftime("%d.%m %H:%M"),
-            })
+            result.append(
+                {
+                    "id": m.id,
+                    "text": m.text,
+                    "is_admin": m.is_admin,
+                    "created_at": m.created_at.strftime("%d.%m %H:%M"),
+                }
+            )
     return jsonify(result)
 
 
@@ -1972,12 +2035,14 @@ def api_chat_post(target_user_id):
         )
         db.add(msg)
         db.commit()
-        return jsonify({
-            "id": msg.id,
-            "text": msg.text,
-            "is_admin": msg.is_admin,
-            "created_at": msg.created_at.strftime("%d.%m %H:%M"),
-        }), 201
+        return jsonify(
+            {
+                "id": msg.id,
+                "text": msg.text,
+                "is_admin": msg.is_admin,
+                "created_at": msg.created_at.strftime("%d.%m %H:%M"),
+            }
+        ), 201
 
 
 @app.route("/api/chat/<int:target_user_id>/close", methods=["POST"])
@@ -1994,15 +2059,11 @@ def api_chat_close(target_user_id):
 
 # роути — відгуки
 
+
 @app.route("/reviews")
 def reviews_page():
     with Session() as db:
-        all_reviews = (
-            db.query(Review)
-            .options(joinedload(Review.user))
-            .order_by(Review.created_at.desc())
-            .all()
-        )
+        all_reviews = db.query(Review).options(joinedload(Review.user)).order_by(Review.created_at.desc()).all()
         avg_stars = 0
         if all_reviews:
             avg_stars = round(sum(r.stars for r in all_reviews) / len(all_reviews), 1)
@@ -2012,21 +2073,18 @@ def reviews_page():
 @app.route("/api/reviews", methods=["GET"])
 def api_reviews_get():
     with Session() as db:
-        all_reviews = (
-            db.query(Review)
-            .options(joinedload(Review.user))
-            .order_by(Review.created_at.desc())
-            .all()
-        )
+        all_reviews = db.query(Review).options(joinedload(Review.user)).order_by(Review.created_at.desc()).all()
         result = []
         for r in all_reviews:
-            result.append({
-                "id": r.id,
-                "text": r.text,
-                "stars": r.stars,
-                "created_at": r.created_at.strftime("%d.%m.%Y"),
-                "user": r.user.nickname,
-            })
+            result.append(
+                {
+                    "id": r.id,
+                    "text": r.text,
+                    "stars": r.stars,
+                    "created_at": r.created_at.strftime("%d.%m.%Y"),
+                    "user": r.user.nickname,
+                }
+            )
     return jsonify(result)
 
 
@@ -2054,13 +2112,15 @@ def api_reviews_post():
         review = Review(text=text, stars=stars, user_id=user.id)
         db.add(review)
         db.commit()
-        return jsonify({
-            "id": review.id,
-            "text": review.text,
-            "stars": review.stars,
-            "created_at": review.created_at.strftime("%d.%m.%Y"),
-            "user": user.nickname,
-        }), 201
+        return jsonify(
+            {
+                "id": review.id,
+                "text": review.text,
+                "stars": review.stars,
+                "created_at": review.created_at.strftime("%d.%m.%Y"),
+                "user": user.nickname,
+            }
+        ), 201
 
 
 @app.route("/api/reviews/<int:review_id>", methods=["PUT"])
@@ -2087,13 +2147,15 @@ def api_reviews_edit(review_id: int):
         review.text = text
         review.stars = stars
         db.commit()
-        return jsonify({
-            "id": review.id,
-            "text": review.text,
-            "stars": review.stars,
-            "created_at": review.created_at.strftime("%d.%m.%Y"),
-            "user": user.nickname,
-        })
+        return jsonify(
+            {
+                "id": review.id,
+                "text": review.text,
+                "stars": review.stars,
+                "created_at": review.created_at.strftime("%d.%m.%Y"),
+                "user": user.nickname,
+            }
+        )
 
 
 @app.route("/api/reviews/<int:review_id>", methods=["DELETE"])
@@ -2115,13 +2177,14 @@ def api_reviews_delete(review_id: int):
 
 # роути — тренди
 
+
 @app.route("/api/order-trends")
 @cache.cached(timeout=86400, key_prefix="order_trends")
 def api_order_trends():
     with Session() as db:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+        cutoff = datetime.now(UTC) - timedelta(days=7)
         recent_orders = db.query(Orders).filter(Orders.order_time >= cutoff).all()
-        dish_counts: Dict[str, int] = {}
+        dish_counts: dict[str, int] = {}
         for order in recent_orders:
             if order.order_list:
                 for name, qty in order.order_list.items():
@@ -2131,17 +2194,20 @@ def api_order_trends():
         for name, count in sorted_dishes:
             item = db.query(Menu).filter(Menu.name == name, Menu.active.is_(True)).first()
             if item:
-                result.append({
-                    "name": item.name,
-                    "count": count,
-                    "price": item.price,
-                    "category": item.category,
-                    "discount_percent": item.discount_percent or 0,
-                })
+                result.append(
+                    {
+                        "name": item.name,
+                        "count": count,
+                        "price": item.price,
+                        "category": item.category,
+                        "discount_percent": item.discount_percent or 0,
+                    }
+                )
     return jsonify(result)
 
 
 # роути — профіль та пароль
+
 
 @app.route("/profile")
 @login_required
@@ -2150,12 +2216,7 @@ def profile():
         return redirect(url_for("home"))
     with Session() as db:
         user = db.query(Users).filter(Users.id == current_user.id).first()
-        orders = (
-            db.query(Orders)
-            .filter(Orders.user_id == current_user.id)
-            .order_by(Orders.order_time.desc())
-            .all()
-        )
+        orders = db.query(Orders).filter(Orders.user_id == current_user.id).order_by(Orders.order_time.desc()).all()
         reservations = (
             db.query(Reservation)
             .options(joinedload(Reservation.table))
@@ -2165,7 +2226,9 @@ def profile():
         )
         my_review = db.query(Review).filter(Review.user_id == current_user.id).first()
     today = datetime.now().date().isoformat()
-    return render_template("profile.html", user=user, orders=orders, reservations=reservations, my_review=my_review, today=today)
+    return render_template(
+        "profile.html", user=user, orders=orders, reservations=reservations, my_review=my_review, today=today
+    )
 
 
 @app.route("/api/profile/request-password-code", methods=["POST"])
@@ -2177,7 +2240,7 @@ def api_request_password_code():
     with Session() as db:
         user = db.query(Users).filter(Users.id == current_user.id).first()
         user.verification_code = code
-        user.code_expiry = datetime.now(timezone.utc) + timedelta(minutes=1)
+        user.code_expiry = datetime.now(UTC) + timedelta(minutes=1)
         db.commit()
     send_password_reset_email(current_user.email, code)
     return jsonify({"ok": True})
@@ -2201,7 +2264,7 @@ def api_change_password():
         user = db.query(Users).filter(Users.id == current_user.id).first()
         if user.verification_code != code:
             return jsonify({"error": "Невірний код."}), 400
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений."}), 400
         user.set_password(new_password)
         user.verification_code = None
@@ -2227,32 +2290,32 @@ def api_set_birthday():
     _ensure_csrf_header()
     if current_user.nickname == ADMIN_NICKNAME:
         return jsonify({"ok": False, "error": "Адміністратор не може встановити дату народження"}), 403
-    
+
     data = _require_json()
     date_of_birth_str = (data.get("date_of_birth") or "").strip()
-    
+
     if not date_of_birth_str:
         return jsonify({"ok": False, "error": "Введіть дату народження"}), 400
-    
+
     try:
         date_of_birth = datetime.strptime(date_of_birth_str, "%Y-%m-%d").date()
     except ValueError:
         return jsonify({"ok": False, "error": "Невірний формат дати"}), 400
-    
+
     if date_of_birth > datetime.now().date():
         return jsonify({"ok": False, "error": "Дата народження не може бути в майбутньому"}), 400
-    
+
     with Session() as db:
         user = db.query(Users).filter(Users.id == current_user.id).first()
         if not user:
             return jsonify({"ok": False, "error": "Користувача не знайдено"}), 404
-        
+
         if user.date_of_birth is not None:
             return jsonify({"ok": False, "error": "Дату народження вже встановлено і не можна змінити"}), 400
-        
+
         user.date_of_birth = date_of_birth
         db.commit()
-    
+
     return jsonify({"ok": True, "date_of_birth": date_of_birth_str})
 
 
@@ -2275,7 +2338,7 @@ def api_forgot_password():
 
         code = str(secrets.randbelow(900000) + 100000)
         user.verification_code = code
-        user.code_expiry = datetime.now(timezone.utc) + timedelta(minutes=1)
+        user.code_expiry = datetime.now(UTC) + timedelta(minutes=1)
         db.commit()
 
     send_password_reset_email(email, code)
@@ -2302,7 +2365,7 @@ def api_forgot_password_check_code():
             return jsonify({"error": "Невірний код."}), 400
         if user.verification_code != code:
             return jsonify({"error": "Невірний код."}), 400
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений. Запросіть новий."}), 400
     return jsonify({"ok": True})
 
@@ -2330,7 +2393,7 @@ def api_forgot_password_verify():
             return jsonify({"error": "Користувача не знайдено."}), 404
         if user.verification_code != code:
             return jsonify({"error": "Невірний код."}), 400
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений. Запросіть новий."}), 400
         user.set_password(new_password)
         user.verification_code = None

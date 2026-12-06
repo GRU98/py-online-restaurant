@@ -1,7 +1,8 @@
-
 import os
-from dotenv import load_dotenv
+
 import psycopg2
+from dotenv import load_dotenv
+from psycopg2 import sql
 
 load_dotenv()
 
@@ -24,7 +25,7 @@ try:
         print("[RESET] Creating schema public...")
         cur.execute("CREATE SCHEMA public;")
         print("[RESET] Restoring privileges...")
-        cur.execute("GRANT ALL ON SCHEMA public TO %s;" % USER)
+        cur.execute(sql.SQL("GRANT ALL ON SCHEMA public TO {};").format(sql.Identifier(USER)))
         cur.execute("GRANT ALL ON SCHEMA public TO public;")
         print("[RESET] Schema reset complete.")
 finally:
