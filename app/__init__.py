@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import functools
 import os
+import secrets
 import threading
 import uuid
-import secrets
-import requests
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Dict, Optional
+from typing import Any
 
+import requests
+from dotenv import load_dotenv
 from flask import (
     Flask,
     abort,
@@ -21,47 +22,65 @@ from flask import (
     session,
     url_for,
 )
-from flask_login import (LoginManager, current_user, login_required,
-                         login_user, logout_user)
+from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 
-from dotenv import load_dotenv
 load_dotenv()
 
-from online_restaurant_db import (
-    Base, Session, Users, Menu, Orders, Reservation,
-    RestaurantTable, ChatMessage, Review, engine,
-    MENU_CATEGORIES, RESERVATION_DURATION_HOURS, RESERVATION_PREPAYMENT,
-)
 import jwt as pyjwt
-from sqlalchemy.orm import joinedload
 from flask_caching import Cache
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
 
 from app.config import (
-    APP_NAME, ADMIN_NICKNAME, ADMIN_PASSWORD,
-    UPLOAD_FOLDER, VENUE_COORDS, VENUE_RADIUS_KM,
+    ADMIN_NICKNAME,
     ALLOWED_IMAGE_EXTENSIONS,
+    APP_NAME,
+    UPLOAD_FOLDER,
+    VENUE_COORDS,
+    VENUE_RADIUS_KM,
 )
 from app.services.emails import (
-    send_verification_email, send_discount_email,
-    send_password_reset_email, send_invoice_email,
-    send_admin_new_order_email, send_admin_new_reservation_email,
+    send_admin_new_order_email,
+    send_admin_new_reservation_email,
     send_birthday_email,
+    send_invoice_email,
+    send_password_reset_email,
+    send_verification_email,
 )
 from app.services.invoices import build_order_invoice_html, build_reservation_invoice_html
 from app.utils import (
-    haversine_km, geocode_address, normalize_price,
-    validate_email as _validate_email,
-    validate_nickname as _validate_nickname,
-    menu_item_to_dict, order_to_dict, reservation_to_dict,
+    geocode_address,
+    haversine_km,
+    menu_item_to_dict,
+    normalize_price,
+    order_to_dict,
+    reservation_to_dict,
 )
-from app.seed import ensure_admin_exists, seed_initial_menu, seed_restaurant_tables
+from app.utils import (
+    validate_email as _validate_email,
+)
+from app.utils import (
+    validate_nickname as _validate_nickname,
+)
+from online_restaurant_db import (
+    MENU_CATEGORIES,
+    RESERVATION_DURATION_HOURS,
+    RESERVATION_PREPAYMENT,
+    ChatMessage,
+    Menu,
+    Orders,
+    Reservation,
+    RestaurantTable,
+    Review,
+    Session,
+    Users,
+)
 
 # батчева розсилка знижок
 
-_pending_discounts: list[Dict[str, Any]] = []
+_pending_discounts: list[dict[str, Any]] = []
 _pending_discounts_lock = threading.Lock()
 _discount_sender_started = False
 
@@ -100,10 +119,11 @@ def _discount_email_worker() -> None:
 
 
 def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
-    from app.services.emails import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
     import smtplib
     from email.mime.multipart import MIMEMultipart
     from email.mime.text import MIMEText
+
+    from app.services.emails import SMTP_HOST, SMTP_PASS, SMTP_PORT, SMTP_USER
 
     items_html = ""
     items_text = ""
@@ -158,7 +178,9 @@ def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-        server.ehlo(); server.starttls(); server.ehlo()
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
         server.login(SMTP_USER, SMTP_PASS)
         server.sendmail(SMTP_USER, to_email, msg.as_string())
 
@@ -292,7 +314,7 @@ def inject_defaults():
     
     return {
         "app_name": APP_NAME,
-        "current_year": datetime.now(timezone.utc).year,
+        "current_year": datetime.now(UTC).year,
         "logged_user": current_user if current_user.is_authenticated else None,
         "is_admin": current_user.is_authenticated and current_user.nickname == ADMIN_NICKNAME
         if current_user.is_authenticated
@@ -302,7 +324,7 @@ def inject_defaults():
     }
 
 
-def build_session_payload() -> Dict[str, Optional[Dict[str, str]]]:
+def build_session_payload() -> dict[str, dict[str, str] | None]:
     user_payload = None
     if current_user.is_authenticated:
         user_payload = {
@@ -361,7 +383,7 @@ def _ensure_csrf_header() -> None:
         abort(403, description="CSRF token missing or invalid")
 
 
-def _require_json() -> Dict[str, Any]:
+def _require_json() -> dict[str, Any]:
     data = request.get_json(silent=True)
     if data is None:
         abort(400, description="Очікується JSON-тіло запиту")
@@ -524,7 +546,7 @@ def register():
                 if not duplicate.is_verified and duplicate.email == email:
                     code = str(secrets.randbelow(9000) + 1000)
                     duplicate.verification_code = code
-                    duplicate.code_expiry = datetime.now(timezone.utc) + timedelta(minutes=1)
+                    duplicate.code_expiry = datetime.now(UTC) + timedelta(minutes=1)
                     db.commit()
                     send_verification_email(email, code)
                     return jsonify({"ok": True, "email": email, "message": "Код надіслано повторно."})
@@ -536,7 +558,7 @@ def register():
                 nickname=nickname,
                 email=email,
                 verification_code=code,
-                code_expiry=datetime.now(timezone.utc) + timedelta(minutes=1),
+                code_expiry=datetime.now(UTC) + timedelta(minutes=1),
                 is_verified=False,
                 newsletter_opt_in=newsletter,
             )
@@ -574,7 +596,7 @@ def verify_email():
         if user.verification_code != code:
             return jsonify({"error": "Невірний код. Спробуйте ще раз."}), 400
 
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений. Зареєструйтесь повторно."}), 400
 
         user.is_verified = True
@@ -679,7 +701,7 @@ def test_basket():
 # роути — замовлення
 
 
-def _check_delivery_distance(address: str, coords: Optional[tuple[float, float]] = None):
+def _check_delivery_distance(address: str, coords: tuple[float, float] | None = None):
     if coords is None:
         coords = geocode_address(address)
         if coords is None:
@@ -702,7 +724,7 @@ def api_address_suggest():
         return jsonify([])
     
     try:
-        url = f"https://nominatim.openstreetmap.org/search"
+        url = "https://nominatim.openstreetmap.org/search"
         params = {
             "q": query,
             "format": "json",
@@ -766,7 +788,7 @@ def api_check_address():
 
     lat_val = payload.get("lat")
     lon_val = payload.get("lon")
-    coords_override: Optional[tuple[float, float]] = None
+    coords_override: tuple[float, float] | None = None
     if lat_val is not None and lon_val is not None:
         try:
             coords_override = (float(lat_val), float(lon_val))
@@ -822,7 +844,7 @@ def api_orders():
 
         prices = {item.name: Decimal(str(item.price)) for item in menu_items}
 
-        order_list: Dict[str, int] = {}
+        order_list: dict[str, int] = {}
         for row in items:
             name = row.get("name")
             qty = row.get("quantity", 1)
@@ -859,7 +881,7 @@ def api_orders():
         if dist > VENUE_RADIUS_KM:
             abort(400, description=f"Ви не в зоні досяжності доставки ({dist:.1f} км). Максимум — {VENUE_RADIUS_KM:.0f} км.")
 
-        order_time = datetime.now(timezone.utc)
+        order_time = datetime.now(UTC)
         invoice_num = f"INV-{order_time.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
 
         new_order = Orders(
@@ -981,7 +1003,7 @@ def create_order():
 
             total_with_penalty = total + penalty_due
 
-            order_time = datetime.now(timezone.utc)
+            order_time = datetime.now(UTC)
             invoice_num = f"INV-{order_time.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
 
             new_order = Orders(
@@ -1232,7 +1254,7 @@ def api_reservations():
         db.add(reservation)
         db.commit()
         db.refresh(reservation)
-        reservation.table  # load relationship
+        _ = reservation.table  # load relationship
 
         invoice_html = build_reservation_invoice_html(reservation)
         user_email = current_user.email
@@ -1306,10 +1328,10 @@ def api_reservation_cancel(reservation_id: int):
         if not reservation:
             return jsonify({"error": "Бронювання не знайдено"}), 404
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         booking_start = reservation.time_start
         if booking_start.tzinfo is None:
-            booking_start = booking_start.replace(tzinfo=timezone.utc)
+            booking_start = booking_start.replace(tzinfo=UTC)
         diff = booking_start - now
         free_cancel = diff.total_seconds() >= 86400  # 24 hours
 
@@ -1482,7 +1504,7 @@ def api_admin_users():
             .all()
         )
 
-    def user_to_dict(user: Users) -> Dict[str, Any]:
+    def user_to_dict(user: Users) -> dict[str, Any]:
         return {
             "id": user.id,
             "nickname": user.nickname,
@@ -1801,13 +1823,13 @@ def generate_jwt(user_id: int, nickname: str) -> str:
     payload = {
         "user_id": user_id,
         "nickname": nickname,
-        "exp": datetime.now(timezone.utc).timestamp() + JWT_EXP_HOURS * 3600,
-        "iat": datetime.now(timezone.utc).timestamp(),
+        "exp": datetime.now(UTC).timestamp() + JWT_EXP_HOURS * 3600,
+        "iat": datetime.now(UTC).timestamp(),
     }
     return pyjwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
-def decode_jwt(token: str) -> Optional[Dict[str, Any]]:
+def decode_jwt(token: str) -> dict[str, Any] | None:
     try:
         return pyjwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except (pyjwt.ExpiredSignatureError, pyjwt.InvalidTokenError):
@@ -1831,7 +1853,7 @@ def inject_jwt():
     return {"jwt_token_value": ""}
 
 
-def get_user_from_jwt() -> Optional[Users]:
+def get_user_from_jwt() -> Users | None:
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     if not token:
         token = request.cookies.get("jwt_token", "")
@@ -1882,7 +1904,7 @@ def api_chat_users():
     if not user or user.nickname != ADMIN_NICKNAME:
         return jsonify({"error": "Forbidden"}), 403
     with Session() as db:
-        from sqlalchemy import func, case, and_
+        from sqlalchemy import and_, case, func
         user_chats = (
             db.query(
                 ChatMessage.user_id,
@@ -2119,9 +2141,9 @@ def api_reviews_delete(review_id: int):
 @cache.cached(timeout=86400, key_prefix="order_trends")
 def api_order_trends():
     with Session() as db:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+        cutoff = datetime.now(UTC) - timedelta(days=7)
         recent_orders = db.query(Orders).filter(Orders.order_time >= cutoff).all()
-        dish_counts: Dict[str, int] = {}
+        dish_counts: dict[str, int] = {}
         for order in recent_orders:
             if order.order_list:
                 for name, qty in order.order_list.items():
@@ -2177,7 +2199,7 @@ def api_request_password_code():
     with Session() as db:
         user = db.query(Users).filter(Users.id == current_user.id).first()
         user.verification_code = code
-        user.code_expiry = datetime.now(timezone.utc) + timedelta(minutes=1)
+        user.code_expiry = datetime.now(UTC) + timedelta(minutes=1)
         db.commit()
     send_password_reset_email(current_user.email, code)
     return jsonify({"ok": True})
@@ -2201,7 +2223,7 @@ def api_change_password():
         user = db.query(Users).filter(Users.id == current_user.id).first()
         if user.verification_code != code:
             return jsonify({"error": "Невірний код."}), 400
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений."}), 400
         user.set_password(new_password)
         user.verification_code = None
@@ -2275,7 +2297,7 @@ def api_forgot_password():
 
         code = str(secrets.randbelow(900000) + 100000)
         user.verification_code = code
-        user.code_expiry = datetime.now(timezone.utc) + timedelta(minutes=1)
+        user.code_expiry = datetime.now(UTC) + timedelta(minutes=1)
         db.commit()
 
     send_password_reset_email(email, code)
@@ -2302,7 +2324,7 @@ def api_forgot_password_check_code():
             return jsonify({"error": "Невірний код."}), 400
         if user.verification_code != code:
             return jsonify({"error": "Невірний код."}), 400
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений. Запросіть новий."}), 400
     return jsonify({"ok": True})
 
@@ -2330,7 +2352,7 @@ def api_forgot_password_verify():
             return jsonify({"error": "Користувача не знайдено."}), 404
         if user.verification_code != code:
             return jsonify({"error": "Невірний код."}), 400
-        if user.code_expiry and user.code_expiry.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if user.code_expiry and user.code_expiry.replace(tzinfo=UTC) < datetime.now(UTC):
             return jsonify({"error": "Код прострочений. Запросіть новий."}), 400
         user.set_password(new_password)
         user.verification_code = None
