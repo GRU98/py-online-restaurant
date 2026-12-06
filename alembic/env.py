@@ -1,13 +1,13 @@
-import sys
 import os
+import sys
 from logging.config import fileConfig
 
-from sqlalchemy import pool
 from alembic import context
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from online_restaurant_db import Base, engine

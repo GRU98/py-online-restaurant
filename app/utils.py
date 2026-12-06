@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 from decimal import Decimal
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import requests
 from flask import url_for
@@ -23,7 +23,7 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return radius * c
 
 
-def geocode_address(address: str) -> Optional[Tuple[float, float]]:
+def geocode_address(address: str) -> tuple[float, float] | None:
     try:
         resp = requests.get(
             "https://nominatim.openstreetmap.org/search",
@@ -55,7 +55,7 @@ def validate_nickname(nick: str) -> bool:
     return bool(_NICK_RE.match(nick))
 
 
-def menu_item_to_dict(item, admin_nickname: str = "") -> Dict[str, Optional[str]]:
+def menu_item_to_dict(item, admin_nickname: str = "") -> dict[str, str | None]:
     image_url = (
         url_for("static", filename=f"menu/{item.file_name}")
         if item.file_name
@@ -76,7 +76,7 @@ def menu_item_to_dict(item, admin_nickname: str = "") -> Dict[str, Optional[str]
     }
 
 
-def order_to_dict(order) -> Dict[str, Any]:
+def order_to_dict(order) -> dict[str, Any]:
     return {
         "id": order.id,
         "orderTime": order.order_time.isoformat(),
@@ -91,7 +91,7 @@ def order_to_dict(order) -> Dict[str, Any]:
     }
 
 
-def reservation_to_dict(reservation) -> Dict[str, Any]:
+def reservation_to_dict(reservation) -> dict[str, Any]:
     return {
         "id": reservation.id,
         "timeStart": reservation.time_start.isoformat(),
