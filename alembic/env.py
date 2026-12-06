@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from online_restaurant_db import Base, engine
+from app.models import Base, engine
 
 config = context.config
 

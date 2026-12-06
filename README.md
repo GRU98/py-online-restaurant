@@ -38,21 +38,29 @@
 
 ```
 py-online-restaurant/
-├── online_restaurant.py      # Точка входу
-├── online_restaurant_db.py   # SQLAlchemy моделі (Users, Menu, Orders, ...)
-├── requirements.txt
-├── alembic/                  # Міграції БД
+├── wsgi.py                   # Точка входу (gunicorn wsgi:application / python wsgi.py)
+├── alembic.ini, alembic/     # Міграції БД
+├── pyproject.toml            # ruff + pytest
+├── requirements*.txt
+├── Dockerfile, docker-compose.yml
+├── .github/                  # CI, Dependabot, шаблони PR/issues
 ├── app/
-│   ├── __init__.py           # Flask app, 34 REST API ендпоінти + HTML роути
+│   ├── __init__.py           # Flask app, REST API ендпоінти + HTML роути
+│   ├── models.py             # SQLAlchemy моделі (Users, Menu, Orders, ...)
 │   ├── config.py             # Конфігурація
 │   ├── utils.py              # Валідація, хелпери
 │   ├── seed.py               # Початкові дані (меню, столики, адмін)
 │   └── services/
+│       ├── background.py     # Фонові потоки: розсилка знижок, дні народження
 │       ├── emails.py         # SMTP email-відправка
 │       └── invoices.py       # HTML-інвойси
-├── templates/                # 23 Jinja2 шаблони
+├── scripts/
+│   └── reset_db.py           # Повне очищення схеми БД (dev)
+├── tests/                    # pytest
+├── templates/                # Jinja2 шаблони
 └── static/
     ├── css/style.css         # Dark premium UI (чорний + золотий)
+    ├── js/main.js
     ├── menu/                 # Зображення страв
     └── favicon.svg           # Лого
 ```
@@ -112,7 +120,7 @@ alembic upgrade head
 ### 4. Запуск
 
 ```bash
-python online_restaurant.py
+python wsgi.py
 ```
 
 Відкрийте **http://127.0.0.1:5000** 
