@@ -79,6 +79,7 @@ from app.utils import (
 )
 
 NOMINATIM_HEADERS = {"User-Agent": "SmakokRestaurant/1.0"}
+SAFE_RETURN_PATHS = {"/", "/home", "/menu"}
 
 
 # flask app
@@ -141,6 +142,7 @@ def inject_defaults():
         else False,
         "has_reservations": has_reservations,
         "csrf_token": session.get("csrf_token"),
+        "basket_count": sum(v for v in session.get("basket", {}).values() if isinstance(v, int)),
     }
 
 
@@ -242,8 +244,10 @@ def admin_required(f):
 @app.route("/home")
 def home():
     with Session() as db:
-        highlights = db.query(Menu).filter(Menu.active.is_(True)).order_by(Menu.price.asc()).limit(3).all()
-    return render_template("home.html", app_name=APP_NAME, highlights=highlights)
+        positions = db.query(Menu).filter(Menu.active.is_(True)).order_by(Menu.id).all()
+    order = {cat: i for i, cat in enumerate(MENU_CATEGORIES)}
+    positions.sort(key=lambda m: order.get(m.category or "Бургери", len(order)))
+    return render_template("home.html", app_name=APP_NAME, all_positions=positions, categories=MENU_CATEGORIES)
 
 
 @app.route("/privacy-policy")
@@ -504,6 +508,9 @@ def position(name: str):
         basket[menu_item.name] = basket.get(menu_item.name, 0) + qty
         session["basket"] = basket
         flash("Позицію додано до кошика!", "success")
+        next_url = request.form.get("next", "")
+        if next_url in SAFE_RETURN_PATHS:
+            return redirect(next_url)
         return redirect(url_for("position", name=menu_item.name))
 
     return render_template("menu/position.html", position=menu_item)
