@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero-banner hero-bg" style="padding: 2.5rem 2rem;">
-    <img class="hero-bg-img" src="https://images.unsplash.com/photo-1552566626-52f8b828add9?w=1920&q=85" alt="" loading="eager">
+<section class="hero-banner">
     <h2 class="shimmer-text">Відгуки наших гостей</h2>
     <p>Середня оцінка: <strong>{{ avg_stars }}</strong> / 5
-        {% for i in range(avg_stars|int) %}<i class="fa-solid fa-star" style="color: #f5c542;"></i>{% endfor %}
-        {% for i in range(5 - avg_stars|int) %}<i class="fa-regular fa-star" style="color: #f5c542;"></i>{% endfor %}
+        {% for i in range(avg_stars|int) %}<i class="fa-solid fa-star" style="color: var(--gold);"></i>{% endfor %}
+        {% for i in range(5 - avg_stars|int) %}<i class="fa-regular fa-star" style="color: var(--gold);"></i>{% endfor %}
     </p>
 </section>
 
