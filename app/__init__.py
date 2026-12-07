@@ -79,6 +79,7 @@ from app.utils import (
 )
 
 NOMINATIM_HEADERS = {"User-Agent": "SmakokRestaurant/1.0"}
+SAFE_RETURN_PATHS = {"/", "/home", "/menu"}
 
 
 # flask app
@@ -141,6 +142,7 @@ def inject_defaults():
         else False,
         "has_reservations": has_reservations,
         "csrf_token": session.get("csrf_token"),
+        "basket_count": sum(v for v in session.get("basket", {}).values() if isinstance(v, int)),
     }
 
 
@@ -242,8 +244,10 @@ def admin_required(f):
 @app.route("/home")
 def home():
     with Session() as db:
-        highlights = db.query(Menu).filter(Menu.active.is_(True)).order_by(Menu.price.asc()).limit(3).all()
-    return render_template("home.html", app_name=APP_NAME, highlights=highlights)
+        positions = db.query(Menu).filter(Menu.active.is_(True)).order_by(Menu.id).all()
+    order = {cat: i for i, cat in enumerate(MENU_CATEGORIES)}
+    positions.sort(key=lambda m: order.get(m.category or "Бургери", len(order)))
+    return render_template("home.html", app_name=APP_NAME, all_positions=positions, categories=MENU_CATEGORIES)
 
 
 @app.route("/privacy-policy")
@@ -504,6 +508,9 @@ def position(name: str):
         basket[menu_item.name] = basket.get(menu_item.name, 0) + qty
         session["basket"] = basket
         flash("Позицію додано до кошика!", "success")
+        next_url = request.form.get("next", "")
+        if next_url in SAFE_RETURN_PATHS:
+            return redirect(next_url)
         return redirect(url_for("position", name=menu_item.name))
 
     return render_template("menu/position.html", position=menu_item)
@@ -766,6 +773,34 @@ def api_order_detail(order_id: int):
         return jsonify({"ok": True})
 
 
+def _cart_summary(basket: dict[str, int]) -> tuple[list[dict[str, Any]], float]:
+    if not basket:
+        return [], 0.0
+    with Session() as db:
+        items = {m.name: m for m in db.query(Menu).filter(Menu.name.in_(list(basket))).all()}
+    lines: list[dict[str, Any]] = []
+    total = Decimal("0")
+    for name, qty in basket.items():
+        item = items.get(name)
+        price = Decimal(str(item.price)) if item else Decimal("0")
+        line_sum = price * Decimal(str(qty))
+        total += line_sum
+        lines.append({"name": name, "qty": qty, "price": float(price), "sum": float(line_sum)})
+    return lines, float(total)
+
+
+def _render_checkout(basket: dict[str, int], form_data: dict[str, str]):
+    lines, total = _cart_summary(basket)
+    return render_template(
+        "orders/create_order.html",
+        basket=basket,
+        form_data=form_data,
+        cart_lines=lines,
+        cart_total=total,
+        delivery_radius=int(VENUE_RADIUS_KM),
+    )
+
+
 @app.route("/create_order", methods=["GET", "POST"])
 @login_required
 def create_order():
@@ -784,7 +819,7 @@ def create_order():
 
         if not basket:
             flash("Ваш кошик порожній.", "warning")
-            return render_template("orders/create_order.html", basket=basket, form_data=form_data)
+            return _render_checkout(basket, form_data)
 
         form_data.update(
             {
@@ -798,15 +833,15 @@ def create_order():
 
         if not form_data["customer_name"] or not form_data["customer_phone"] or not form_data["customer_address"]:
             flash("Будь ласка, заповніть усі контактні дані.", "danger")
-            return render_template("orders/create_order.html", basket=basket, form_data=form_data)
+            return _render_checkout(basket, form_data)
 
         dist, _ = _check_delivery_distance(form_data["customer_address"])
         if dist is None:
             flash("Не вдалося визначити адресу. Перевірте правильність.", "danger")
-            return render_template("orders/create_order.html", basket=basket, form_data=form_data)
+            return _render_checkout(basket, form_data)
         if dist > VENUE_RADIUS_KM:
             flash(f"Ви не в зоні досяжності доставки ({dist:.1f} км). Максимум — {VENUE_RADIUS_KM:.0f} км.", "danger")
-            return render_template("orders/create_order.html", basket=basket, form_data=form_data)
+            return _render_checkout(basket, form_data)
 
         with Session() as db:
             names = list(basket.keys())
@@ -881,7 +916,7 @@ def create_order():
             flash("Замовлення створено! Рахунок надіслано на вашу пошту.", "success")
             return redirect(url_for("my_order", id=order_id))
 
-    return render_template("orders/create_order.html", basket=basket, form_data=form_data)
+    return _render_checkout(basket, form_data)
 
 
 @app.route("/my_orders")

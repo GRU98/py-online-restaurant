@@ -78,8 +78,8 @@ def _send_batch_discount_email(to_email: str, discounts: list[dict]) -> None:
 
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;">СМАКОК</div>'
         '<div style="color:#5C5C55;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-top:6px;">Преміальний ресторанний досвід</div>'

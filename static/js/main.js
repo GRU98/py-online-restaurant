@@ -2,120 +2,95 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ease = 'cubic-bezier(0.4, 0, 0.2, 1)';
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isMobile = window.innerWidth < 768;
 
-    /* ── Mobile hamburger menu ── */
+    /* ── Top bar: mobile menu + solid background after scroll ── */
+    const nav = document.getElementById('siteNav');
     const navToggle = document.getElementById('navToggle');
     const navList = document.getElementById('navList');
     if (navToggle && navList) {
-        navToggle.addEventListener('click', () => {
-            const isOpen = navList.classList.toggle('open');
-            navToggle.innerHTML = isOpen
-                ? '<i class="fa-solid fa-xmark"></i>'
-                : '<i class="fa-solid fa-bars"></i>';
+        const setOpen = (open) => {
+            navList.classList.toggle('open', open);
+            navToggle.setAttribute('aria-expanded', String(open));
+            navToggle.innerHTML = open ? '<i class="fa-solid fa-xmark"></i>' : '<i class="fa-solid fa-bars"></i>';
+            document.body.style.overflow = open ? 'hidden' : '';
+        };
+        navToggle.addEventListener('click', () => setOpen(!navList.classList.contains('open')));
+        navList.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setOpen(false)));
+    }
+    if (nav) {
+        const here = location.pathname.replace(/\/$/, '') || '/';
+        nav.querySelectorAll('.nav-list a').forEach(a => {
+            if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page');
         });
-        navList.querySelectorAll('a').forEach(link => {
-            link.addEventListener('click', () => {
-                navList.classList.remove('open');
-                navToggle.innerHTML = '<i class="fa-solid fa-bars"></i>';
-            });
-        });
+        const onScroll = () => nav.classList.toggle('is-scrolled', window.scrollY > 40);
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
     }
 
-
-    if (!isMobile && !prefersReduced) {
-        const glow = document.createElement('div');
-        glow.className = 'cursor-glow';
-        document.body.appendChild(glow);
-        document.addEventListener('mousemove', (e) => {
-            glow.style.left = e.clientX + 'px';
-            glow.style.top = e.clientY + 'px';
-        });
+    /* ── Home hero: scroll darkens the burger and hands over to the menu ── */
+    const hero = document.getElementById('hero');
+    if (hero && !prefersReduced) {
+        let ticking = false;
+        const update = () => {
+            const p = Math.min(Math.max(window.scrollY / (hero.offsetHeight * 0.85), 0), 1);
+            hero.style.setProperty('--p', p.toFixed(3));
+            ticking = false;
+        };
+        window.addEventListener('scroll', () => {
+            if (!ticking) { ticking = true; requestAnimationFrame(update); }
+        }, { passive: true });
+        update();
     }
 
-
-    /* Gold floating particles */
-    if (!isMobile && !prefersReduced) {
-        const particleCSS = document.createElement('style');
-        particleCSS.textContent = `
-            @keyframes floatUp {
-                0%   { opacity: 0; transform: translateY(0) scale(0); }
-                15%  { opacity: 1; transform: translateY(-20px) scale(1); }
-                100% { opacity: 0; transform: translateY(-100px) scale(0.2); }
+    /* ── Open / closed status from the published hours (Kyiv time) ── */
+    const statusEl = document.getElementById('heroStatus');
+    if (statusEl) {
+        const HOURS = { weekday: [16, 23], weekend: [14, 24] };
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Kyiv', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false
+        }).formatToParts(new Date());
+        const get = (t) => parts.find(p => p.type === t).value;
+        const day = get('weekday');
+        const minutes = (parseInt(get('hour'), 10) % 24) * 60 + parseInt(get('minute'), 10);
+        const range = (d) => (d === 'Sat' || d === 'Sun') ? HOURS.weekend : HOURS.weekday;
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const [open, close] = range(day);
+        const pad = (n) => String(n % 24).padStart(2, '0') + ':00';
+        let text, closed = false;
+        if (minutes >= open * 60 && minutes < close * 60) {
+            text = 'Зараз відчинено, працюємо до ' + pad(close);
+        } else {
+            closed = true;
+            if (minutes < open * 60) {
+                text = 'Зараз зачинено, відчинимось сьогодні о ' + pad(open);
+            } else {
+                const next = days[(days.indexOf(day) + 1) % 7];
+                text = 'Зараз зачинено, відчинимось завтра о ' + pad(range(next)[0]);
             }
-        `;
-        document.head.appendChild(particleCSS);
-
-        function spawnParticle() {
-            const p = document.createElement('div');
-            const size = 2 + Math.random() * 4;
-            const colors = ['rgba(198,167,94,0.3)', 'rgba(180,150,70,0.25)', 'rgba(212,186,122,0.25)', 'rgba(192,57,43,0.2)', 'rgba(231,76,60,0.18)'];
-            const x = Math.random() * window.innerWidth;
-            const dur = 3 + Math.random() * 5;
-            p.style.cssText =
-                'position:fixed;border-radius:50%;pointer-events:none;z-index:0;' +
-                'width:' + size + 'px;height:' + size + 'px;' +
-                'background:' + colors[Math.floor(Math.random() * colors.length)] + ';' +
-                'left:' + x + 'px;bottom:-10px;opacity:0;' +
-                'box-shadow:0 0 ' + (size * 4) + 'px rgba(198,167,94,0.15);' +
-                'animation:floatUp ' + dur + 's ease forwards;';
-            document.body.appendChild(p);
-            setTimeout(() => p.remove(), dur * 1000);
         }
-        setInterval(spawnParticle, 1200);
+        document.getElementById('heroStatusText').textContent = text;
+        statusEl.classList.toggle('is-closed', closed);
+        statusEl.hidden = false;
     }
 
+    /* ── Mobile quick-action dock: on the home page it appears after the hero ── */
+    const dock = document.getElementById('dock');
+    if (dock) {
+        const showDock = () => dock.classList.toggle('is-visible', !hero || window.scrollY > window.innerHeight * 0.6);
+        showDock();
+        window.addEventListener('scroll', showDock, { passive: true });
+    }
 
     const backToTop = document.getElementById('back-to-top');
     if (backToTop) {
         window.addEventListener('scroll', () => {
-            backToTop.style.display = window.pageYOffset > 300 ? 'block' : 'none';
-        });
+            backToTop.style.display = window.scrollY > 300 ? 'block' : 'none';
+        }, { passive: true });
         backToTop.addEventListener('click', (e) => {
             e.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
         });
     }
-
-
-    if (!prefersReduced) {
-        const targets = document.querySelectorAll(
-            '.card, .menu-card, section, .hero-banner, table, .form-grid, .admin-nav, h2, h3, .review-card, .review-form-card'
-        );
-        targets.forEach(el => { if (!el.classList.contains('animate-in')) el.classList.add('animate-in'); });
-
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('visible');
-                    observer.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
-
-        document.querySelectorAll('.animate-in').forEach(el => observer.observe(el));
-    }
-
-
-    if (!isMobile && !prefersReduced) {
-        document.querySelectorAll('.card, .menu-card, .review-card').forEach(card => {
-            card.addEventListener('mousemove', (e) => {
-                const rect = card.getBoundingClientRect();
-                const x = (e.clientX - rect.left) / rect.width - 0.5;
-                const y = (e.clientY - rect.top) / rect.height - 0.5;
-                card.style.transform = `translateY(-6px) perspective(800px) rotateX(${y * -4}deg) rotateY(${x * 4}deg)`;
-            });
-            card.addEventListener('mouseleave', () => {
-                card.style.transition = `all 0.5s ${ease}`;
-                card.style.transform = '';
-                setTimeout(() => { card.style.transition = ''; }, 500);
-            });
-            card.addEventListener('mouseenter', () => {
-                card.style.transition = 'transform 0.08s ease';
-            });
-        });
-    }
-
 
     const menuSearch = document.getElementById('menu-search');
     const filterBtns = document.querySelectorAll('.filter-btn');
@@ -155,18 +130,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function filterMenu(searchTerm, filterTerm) {
+        let shown = 0;
         menuCards.forEach(card => {
             const title = card.querySelector('h4');
             if (!title) return;
             const match = title.textContent.toLowerCase().includes(searchTerm);
             const catMatch = filterTerm === 'all' || card.dataset.category === filterTerm;
             if (match && catMatch) {
+                shown++;
                 card.style.display = '';
                 if (!prefersReduced) card.style.animation = `revealUp 0.35s ${ease} forwards`;
             } else {
                 card.style.display = 'none';
             }
         });
+        const empty = document.getElementById('menu-empty');
+        if (empty) empty.hidden = shown > 0;
     }
 
     // Модальне вікно для підтвердження віку 18+
@@ -244,20 +223,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
 
-    if (!prefersReduced) {
-        document.addEventListener('click', (e) => {
-            const link = e.target.closest('a:not([href^="#"]):not([target="_blank"])');
-            if (!link) return;
-            const href = link.getAttribute('href');
-            if (href && !href.startsWith('http') && !href.startsWith('mailto:') && !href.startsWith('tel:') && !href.startsWith('javascript:')) {
-                e.preventDefault();
-                document.body.classList.add('fade-out');
-                setTimeout(() => { window.location.href = href; }, 300);
-            }
-        });
-    }
-
-
     document.querySelectorAll('.flash-messages .alert').forEach(alert => {
         setTimeout(() => {
             alert.style.transition = `opacity 0.4s ${ease}, transform 0.4s ${ease}`;
@@ -267,15 +232,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 5000);
     });
 
-
-    if (!prefersReduced && !isMobile) {
-        const hero = document.querySelector('.hero-banner');
-        if (hero) {
-            window.addEventListener('scroll', () => {
-                hero.style.transform = `translateY(${window.pageYOffset * 0.15}px)`;
-            }, { passive: true });
-        }
-    }
 
 
     (function() {

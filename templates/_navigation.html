@@ -1,27 +1,29 @@
-<nav class="primary-nav">
-    <button class="nav-toggle" id="navToggle" aria-label="Меню"><i class="fa-solid fa-bars"></i></button>
-    <ul class="nav-list" id="navList">
-        <li><a href="/"><i class="fa-solid fa-house"></i> Головна</a></li>
-        <li><a href="/menu"><i class="fa-solid fa-book-open"></i> Меню</a></li>
-        <li><a href="/reviews"><i class="fa-solid fa-star"></i> Відгуки</a></li>
-        {% if logged_user %}
-            {% if not is_admin %}
-                <li><a href="/profile"><i class="fa-solid fa-user-circle"></i> Профіль</a></li>
-                <li><a href="/create_order"><i class="fa-solid fa-shopping-cart"></i> Кошик</a></li>
-                <li><a href="/reserved"><i class="fa-solid fa-calendar-plus"></i> Бронювання</a></li>
+<header class="site-nav" id="siteNav">
+    <a href="/" class="site-nav__brand" aria-label="СМАКОК — на головну">
+        <img src="/static/favicon.svg?v=6" alt="" width="30" height="30">
+        <span>СМАКОК</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" type="button" aria-label="Меню" aria-expanded="false" aria-controls="navList"><i class="fa-solid fa-bars"></i></button>
+    <nav class="primary-nav" aria-label="Основна навігація">
+        <ul class="nav-list" id="navList">
+            <li><a href="/menu">Меню</a></li>
+            <li><a href="/reviews">Відгуки</a></li>
+            {% if logged_user %}
+                {% if is_admin %}
+                    <li><a href="/orders_check">Замовлення</a></li>
+                    <li><a href="/reservations_check">Бронювання</a></li>
+                    <li><a href="/menu_check">Адмін-панель</a></li>
+                    <li><form action="/logout" method="POST" style="display:inline;margin:0;"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="nav-logout-btn">Вийти</button></form></li>
+                {% else %}
+                    <li><a href="/reserved">Бронювання</a></li>
+                    <li><a href="/profile">Профіль</a></li>
+                    <li><a class="nav-cta" href="/create_order">Кошик{% if basket_count %} <span class="nav-count">{{ basket_count }}</span>{% endif %}</a></li>
+                {% endif %}
+            {% else %}
+                <li><a href="/login">Вхід</a></li>
+                <li><a href="/register">Реєстрація</a></li>
+                <li><a class="nav-cta" href="/create_order">Кошик{% if basket_count %} <span class="nav-count">{{ basket_count }}</span>{% endif %}</a></li>
             {% endif %}
-        {% else %}
-            <li><a href="/login"><i class="fa-solid fa-sign-in-alt"></i> Вхід</a></li>
-            <li><a href="/register"><i class="fa-solid fa-user-plus"></i> Реєстрація</a></li>
-        {% endif %}
-        {% if is_admin %}
-            <li><a href="/add_position"><i class="fa-solid fa-plus-square"></i> Додати позицію</a></li>
-            <li><a href="/menu_check"><i class="fa-solid fa-tasks"></i> Перевірити меню</a></li>
-            <li><a href="/orders_check"><i class="fa-solid fa-box"></i> Замовлення</a></li>
-            <li><a href="/reservations_check"><i class="fa-solid fa-calendar-alt"></i> Бронювання</a></li>
-            <li><a href="/all_users"><i class="fa-solid fa-users"></i> Користувачі</a></li>
-            <li><a href="/reviews"><i class="fa-solid fa-star"></i> Відгуки</a></li>
-            <li><form action="/logout" method="POST" style="display:inline;margin:0;padding:0;"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="nav-logout-btn"><i class="fa-solid fa-sign-out-alt"></i> Вихід</button></form></li>
-        {% endif %}
-    </ul>
-</nav>
+        </ul>
+    </nav>
+</header>

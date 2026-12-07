@@ -5,7 +5,7 @@ APP_NAME = "СМАКОК"
 _INVOICE_CSS = """
 body{margin:0;padding:40px 20px;background:#f5f5f0;font-family:'Segoe UI',Arial,sans-serif;color:#1a1a1a}
 .invoice{max-width:680px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08)}
-.header{background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);padding:36px 40px;text-align:center}
+.header{background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);padding:36px 40px;text-align:center}
 .header h1{margin:0;font-size:36px;font-weight:800;color:#C6A75E;letter-spacing:4px}
 .header .sub{color:#8a8a7e;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-top:6px}
 .header .doc-title{color:#e8e0d0;font-size:18px;margin-top:18px;font-weight:600}
@@ -14,12 +14,12 @@ body{margin:0;padding:40px 20px;background:#f5f5f0;font-family:'Segoe UI',Arial,
 .info-grid .label{font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1px}
 .info-grid .value{font-size:15px;font-weight:500;margin-bottom:8px}
 table{width:100%;border-collapse:collapse;margin:20px 0}
-thead th{background:#14141C;color:#C6A75E;padding:10px 14px;font-size:12px;text-transform:uppercase;letter-spacing:1px;text-align:left}
+thead th{background:#131010;color:#C6A75E;padding:10px 14px;font-size:12px;text-transform:uppercase;letter-spacing:1px;text-align:left}
 thead th:last-child,thead th:nth-child(3),thead th:nth-child(2){text-align:right}
 tbody td{padding:10px 14px;border-bottom:1px solid #eee;font-size:14px}
 tbody td:last-child,tbody td:nth-child(3),tbody td:nth-child(2){text-align:right}
 .total-row{background:#f9f7f2}
-.total-row td{font-weight:700;font-size:16px;color:#14141C;border-bottom:none;padding:14px}
+.total-row td{font-weight:700;font-size:16px;color:#131010;border-bottom:none;padding:14px}
 .total-row .amount{color:#C6A75E;font-size:20px}
 .footer{background:#f9f7f2;padding:24px 40px;text-align:center;border-top:1px solid #eee}
 .footer p{margin:4px 0;font-size:13px;color:#888}

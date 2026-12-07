@@ -1,0 +1,36 @@
+<article class="menu-card" data-category="{{ position.category or 'Бургери' }}">
+    {% if position.file_name %}
+    <a class="menu-card__img-wrap" href="/position/{{ position.name }}" tabindex="-1" aria-hidden="true">
+        <img src="/static/menu/{{ position.file_name }}" alt="" loading="lazy">
+    </a>
+    {% endif %}
+    <div class="menu-card__body">
+        <div class="menu-card__line">
+            <h4 class="menu-card__title"><a href="/position/{{ position.name }}">{{ position.name }}</a></h4>
+            <span class="menu-card__dots" aria-hidden="true"></span>
+            {% if position.discount_percent and position.original_price %}
+            <span class="menu-card__prices">
+                <span class="menu-card__old-price">{{ position.original_price|round(0)|int }}</span>
+                <span class="menu-card__price">{{ position.price|round(0)|int }} грн</span>
+            </span>
+            {% else %}
+            <span class="menu-card__price">{{ position.price|round(0)|int }} грн</span>
+            {% endif %}
+        </div>
+        {% if position.ingredients %}<p class="menu-card__desc">{{ position.ingredients }}</p>{% endif %}
+        <div class="menu-card__meta">
+            {% if position.weight %}<span>{{ position.weight }} г</span>{% endif %}
+            {% if position.discount_percent %}<span class="menu-card__badge">-{{ position.discount_percent }}%</span>{% endif %}
+            {% if not is_admin %}
+            <div class="menu-card__actions">
+                <form method="post" action="/position/{{ position.name }}" class="menu-card__cart-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="num" value="1">
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <button type="submit" class="btn-cart" title="Додати до кошика" aria-label="Додати {{ position.name }} до кошика"><i class="fa-solid fa-cart-plus"></i></button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</article>

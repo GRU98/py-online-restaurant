@@ -1,98 +1,79 @@
 {% extends "base.html" %}
 {% block content %}
-<style>
-    .address-suggestions {
-        position: relative;
-    }
-    .address-suggestions__list {
-        position: absolute;
-        left: 0;
-        right: 0;
-        top: 100%;
-        z-index: 20;
-        background: var(--card-bg, #14141c);
-        border: 1px solid rgba(198,167,94,0.2);
-        border-radius: 12px;
-        margin-top: 6px;
-        box-shadow: 0 12px 30px rgba(0,0,0,0.35);
-        max-height: 320px;
-        overflow-y: auto;
-    }
-    .address-suggestions__list::-webkit-scrollbar {
-        width: 8px;
-    }
-    .address-suggestions__list::-webkit-scrollbar-track {
-        background: rgba(198,167,94,0.05);
-        border-radius: 4px;
-    }
-    .address-suggestions__list::-webkit-scrollbar-thumb {
-        background: rgba(198,167,94,0.3);
-        border-radius: 4px;
-    }
-    .address-suggestions__list::-webkit-scrollbar-thumb:hover {
-        background: rgba(198,167,94,0.5);
-    }
-    .address-suggestions__item {
-        padding: 12px 16px;
-        cursor: pointer;
-        font-size: 0.9rem;
-        line-height: 1.4;
-        border-bottom: 1px solid rgba(198,167,94,0.08);
-        color: var(--text-default, #f5f3ea);
-    }
-    .address-suggestions__item:last-child {
-        border-bottom: none;
-    }
-    .address-suggestions__item:hover {
-        background: rgba(198,167,94,0.08);
-    }
-</style>
-<section class="card">
+<section class="hero-banner">
     <h2>Оформлення замовлення</h2>
-    {% if basket %}
-        <ul style="margin-bottom: 1.5rem;">
-            {% for name, amount in basket.items() %}
-                <li><strong>{{ name }}</strong> — кількість: {{ amount }}</li>
-            {% endfor %}
-        </ul>
-        <form method="post" class="form-grid">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if basket %}<p>Перевірте кошик, вкажіть адресу — і ми візьмемося за приготування.</p>{% endif %}
+</section>
+
+{% if basket %}
+<div class="checkout">
+    <form method="post" class="checkout__form form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <fieldset class="checkout__group">
+            <legend>Контакти</legend>
             <div>
                 <label for="customer_name">Повне ім'я</label>
-                <input id="customer_name" type="text" name="customer_name" value="{{ form_data.customer_name }}" required>
+                <input id="customer_name" type="text" name="customer_name" value="{{ form_data.customer_name }}" autocomplete="name" required>
             </div>
             <div>
                 <label for="customer_phone">Телефон</label>
-                <input id="customer_phone" type="tel" name="customer_phone" value="{{ form_data.customer_phone }}" required>
+                <input id="customer_phone" type="tel" name="customer_phone" value="{{ form_data.customer_phone }}" autocomplete="tel" inputmode="tel" required>
             </div>
+        </fieldset>
+
+        <fieldset class="checkout__group">
+            <legend>Доставка</legend>
             <div class="address-suggestions">
                 <label for="customer_address">Адреса доставки</label>
-                <input id="customer_address" type="text" name="customer_address" value="{{ form_data.customer_address }}" autocomplete="off" required>
-                <button type="button" id="check-address-btn" class="btn" style="margin-top:0.5rem;padding:8px 16px;font-size:0.9rem;">
-                    <i class="fa-solid fa-location-dot"></i> Перевірити адресу на зону досяжності
-                </button>
-                <div id="address-status" style="margin-top:0.4rem;font-size:0.85rem;min-height:1.2em;"></div>
+                <input id="customer_address" type="text" name="customer_address" value="{{ form_data.customer_address }}" autocomplete="off" placeholder="Вулиця, будинок, місто" required>
                 <div id="address-suggestions" class="address-suggestions__list" hidden></div>
+                <div class="address-check">
+                    <button type="button" id="check-address-btn" class="btn-sm"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Перевірити зону доставки</button>
+                    <span id="address-status" role="status"></span>
+                </div>
                 <input type="hidden" name="customer_lat" id="customer_lat" value="{{ form_data.customer_lat|default('') }}">
                 <input type="hidden" name="customer_lon" id="customer_lon" value="{{ form_data.customer_lon|default('') }}">
             </div>
             <div>
                 <label for="delivery_notes">Побажання до доставки</label>
-                <textarea id="delivery_notes" name="delivery_notes" rows="3">{{ form_data.delivery_notes }}</textarea>
+                <textarea id="delivery_notes" name="delivery_notes" rows="3" placeholder="Під'їзд, код, коментар кур'єру">{{ form_data.delivery_notes }}</textarea>
             </div>
-            <div>
-                <label>Метод оплати</label>
-                <label style="font-weight: 400;"><input type="radio" name="payment_method" value="card" {% if form_data.payment_method == 'card' %}checked{% endif %}> Банківська карта</label>
-                <label style="font-weight: 400;"><input type="radio" name="payment_method" value="cash" {% if form_data.payment_method == 'cash' %}checked{% endif %}> Готівка</label>
+        </fieldset>
+
+        <fieldset class="checkout__group">
+            <legend>Оплата</legend>
+            <div class="choices">
+                <label class="choice"><input type="radio" name="payment_method" value="card" {% if form_data.payment_method == 'card' %}checked{% endif %}><span><strong>Банківська карта</strong><small>Рахунок надійде на пошту</small></span></label>
+                <label class="choice"><input type="radio" name="payment_method" value="cash" {% if form_data.payment_method == 'cash' %}checked{% endif %}><span><strong>Готівка</strong><small>Оплата кур'єру</small></span></label>
             </div>
-            <div>
-                <button type="submit">Підтвердити замовлення</button>
-            </div>
-        </form>
-    {% else %}
-        <p>Ваш кошик порожній. Поверніться до <a href="/menu">меню</a>, щоб додати позиції.</p>
-    {% endif %}
-</section>
+        </fieldset>
+
+        <button type="submit" class="btn checkout__submit">Підтвердити замовлення · {{ cart_total|round(0)|int }} грн</button>
+    </form>
+
+    <aside class="checkout__summary" aria-label="Ваше замовлення">
+        <h3>Ваше замовлення</h3>
+        <ul class="summary-lines">
+            {% for line in cart_lines %}
+            <li>
+                <span class="summary-lines__name">{{ line.name }}<small>{{ line.qty }} × {{ line.price|round(0)|int }} грн</small></span>
+                <span class="summary-lines__sum">{{ line.sum|round(0)|int }} грн</span>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="summary-total"><span>Разом</span><strong>{{ cart_total|round(0)|int }} грн</strong></p>
+        <p class="summary-note">Доставляємо в радіусі {{ delivery_radius }} км від ресторану. Якщо на балансі є борг за скасовані бронювання, його буде додано до суми.</p>
+        <a class="summary-more" href="/menu">Додати ще страви</a>
+    </aside>
+</div>
+{% else %}
+<div class="empty-state">
+    <p class="empty-state__title">У кошику поки порожньо</p>
+    <p>Оберіть страви в меню — вони з'являться тут.</p>
+    <a class="btn" href="/menu">Перейти до меню</a>
+</div>
+{% endif %}
 
 <script>
 (function() {
@@ -147,13 +128,13 @@
             if (addrInput.value.trim() !== address) return;
             if (data.ok) {
                 statusDiv.innerHTML = '<i class="fa-solid fa-circle-check"></i> Адреса в зоні доставки (' + data.distance_km + ' км)';
-                statusDiv.style.color = '#2ecc71';
+                statusDiv.style.color = 'var(--success)';
                 addressOk = true;
                 if (latField && typeof data.lat === 'number') latField.value = data.lat;
                 if (lonField && typeof data.lon === 'number') lonField.value = data.lon;
             } else {
                 statusDiv.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> ' + (data.error || 'Адреса поза зоною доставки');
-                statusDiv.style.color = '#e74c3c';
+                statusDiv.style.color = 'var(--crimson-light)';
                 addressOk = false;
                 if (latField) latField.value = '';
                 if (lonField) lonField.value = '';

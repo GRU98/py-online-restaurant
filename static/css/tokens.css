@@ -1,0 +1,71 @@
+:root {
+    --ink: #080706;
+    --bg-deep: #080706;
+    --bg: #0d0b0a;
+    --bg-card: #131010;
+    --bg-elevated: #1a1614;
+    --bg-glass: #0f0c0b;
+
+    --gold: #c9a24b;
+    --gold-light: #e6cc85;
+    --gold-dim: #8f7433;
+    --gold-glow: rgba(201, 162, 75, 0.16);
+
+    --crimson: #b3202a;
+    --crimson-light: #e04452;
+    --crimson-glow: rgba(179, 32, 42, 0.24);
+    --crimson-dim: rgba(179, 32, 42, 0.12);
+
+    --accent: var(--gold);
+    --accent-hover: var(--gold-light);
+    --accent-glow: rgba(201, 162, 75, 0.22);
+
+    --text: #f1e9da;
+    --text-secondary: #b7ad9c;
+    --text-muted: #8c8375;
+    --text-white: #ffffff;
+
+    --success: #7fae8c;
+    --danger: #e04452;
+    --warning: #d9a441;
+    --info: #c9a24b;
+
+    --line: rgba(201, 162, 75, 0.18);
+    --line-soft: rgba(241, 233, 218, 0.08);
+
+    --gradient-btn: linear-gradient(180deg, #e2c77d 0%, #c9a24b 100%);
+    --gradient-wine: linear-gradient(135deg, #1c0508 0%, #3a0c11 55%, #120305 100%);
+
+    --shadow-card: 0 1px 0 rgba(241, 233, 218, 0.04) inset, 0 18px 40px rgba(0, 0, 0, 0.45);
+    --shadow-gold-subtle: 0 0 0 1px rgba(201, 162, 75, 0.35);
+
+    --radius: 4px;
+    --radius-lg: 6px;
+    --radius-pill: 2px;
+
+    --font-display: "Unbounded", "Onest", system-ui, sans-serif;
+    --font-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+    --nav-h: 72px;
+    --wrap: 1180px;
+    --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+:root {
+    --glass-border: 1px solid var(--line-soft);
+    --glass-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    --shadow-card-hover: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(201, 162, 75, 0.22);
+    --shadow-gold-glow: 0 0 30px rgba(201, 162, 75, 0.1);
+}
