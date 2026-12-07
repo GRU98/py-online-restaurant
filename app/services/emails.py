@@ -19,8 +19,8 @@ def send_verification_email(to_email: str, code: str) -> bool:
     subject = "СМАКОК — Код підтвердження"
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;'
         'text-shadow:0 0 30px rgba(198,167,94,0.2);">СМАКОК</div>'
@@ -67,8 +67,8 @@ def send_discount_email(to_email: str, item_name: str, old_price: float, new_pri
     subject = f"СМАКОК — Знижка {percent}% на {item_name}!"
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;'
         'text-shadow:0 0 30px rgba(198,167,94,0.2);">СМАКОК</div>'
@@ -116,8 +116,8 @@ def send_password_reset_email(to_email: str, code: str) -> bool:
     subject = "СМАКОК — Код зміни пароля"
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;'
         'text-shadow:0 0 30px rgba(198,167,94,0.2);">СМАКОК</div>'
@@ -193,8 +193,8 @@ def send_admin_new_order_email(
 
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;">СМАКОК</div>'
         '<div style="color:#5C5C55;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-top:6px;">Адмін-повідомлення</div>'
@@ -276,14 +276,14 @@ def send_admin_new_reservation_email(
 
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:36px 32px 28px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;">СМАКОК</div>'
         '<div style="color:#5C5C55;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-top:6px;">Адмін-повідомлення</div>'
         "</div>"
         '<div style="padding:32px;">'
-        f'<p style="font-size:20px;color:#3498DB;font-weight:700;text-align:center;margin:0 0 24px;">📅 Нове бронювання #{reservation_id}</p>'
+        f'<p style="font-size:20px;color:#c9a24b;font-weight:700;text-align:center;margin:0 0 24px;">📅 Нове бронювання #{reservation_id}</p>'
         '<table style="width:100%;border-collapse:collapse;">'
         f'<tr><td style="padding:10px 14px;color:#9A9890;font-size:13px;width:40%;">Гість</td><td style="padding:10px 14px;color:#e8e0d0;font-size:14px;font-weight:600;">{guest_name}</td></tr>'
         f'<tr><td style="padding:10px 14px;color:#9A9890;font-size:13px;">Телефон</td><td style="padding:10px 14px;color:#e8e0d0;font-size:14px;">{guest_phone}</td></tr>'
@@ -339,8 +339,8 @@ def send_birthday_email(user_email: str, user_nickname: str) -> bool:
 
     html_body = (
         '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;'
-        'background:#08080C;border-radius:20px;overflow:hidden;">'
-        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#14141C 100%);'
+        'background:#080706;border-radius:20px;overflow:hidden;">'
+        '<div style="background:linear-gradient(135deg,#3D1525 0%,#1A0A15 50%,#131010 100%);'
         'padding:40px 32px;text-align:center;border-bottom:1px solid rgba(198,167,94,0.1);">'
         '<div style="font-size:48px;margin-bottom:12px;">🎂</div>'
         '<div style="font-size:32px;font-weight:800;color:#C6A75E;letter-spacing:4px;">СМАКОК</div>'
