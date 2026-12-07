@@ -95,7 +95,7 @@
 .menu-card__more { font-size: 0.88rem; font-weight: 600; border-bottom: 1px solid var(--gold-dim); padding-bottom: 1px; }
 .menu-card__cart-form { margin: 0; }
 
-.btn-cart {
+button.btn-cart {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -108,7 +108,7 @@
     cursor: pointer;
     transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
-.btn-cart:hover { background: var(--gold); color: var(--ink); border-color: var(--gold); transform: translateY(-2px); }
+button.btn-cart:hover { background: var(--gold); color: var(--ink); border-color: var(--gold); transform: translateY(-2px); }
 
 @media (max-width: 860px) {
     .menu-gallery, .menu-board { grid-template-columns: 1fr; }
