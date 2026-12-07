@@ -1,0 +1,49 @@
+<div id="cookieConsent" class="consent" role="dialog" aria-modal="true" aria-labelledby="consentTitle" hidden>
+    <div class="consent__panel">
+        <h2 id="consentTitle" class="consent__title">Перш ніж продовжити</h2>
+        <p>Сайт використовує файли cookie для входу, кошика та захисту форм. Наше меню містить алкоголь, тому нам потрібне підтвердження віку.</p>
+
+        <details class="consent__details">
+            <summary>Які cookie ми використовуємо</summary>
+            <ul>
+                <li><strong>Обов'язкові</strong> — автентифікація, захист від CSRF-атак, кошик і сесія.</li>
+                <li><strong>Функціональні</strong> — ваші налаштування та історія переглядів.</li>
+                <li><strong>Аналітичні</strong> — які сторінки найпопулярніші, без передачі третім особам.</li>
+                <li><strong>Маркетингові</strong> — персональні пропозиції та знижки, лише за вашої згоди.</li>
+            </ul>
+            <p>Налаштування cookie можна змінити в браузері будь-коли. Питання: <a href="mailto:info@smak.kh.ua">info@smak.kh.ua</a>.</p>
+        </details>
+
+        <label class="consent__check">
+            <input type="checkbox" id="ageConfirm">
+            <span><strong>Мені виповнилося 18 років.</strong> Надання недостовірної інформації про вік може призвести до відповідальності за законодавством України.</span>
+        </label>
+        <label class="consent__check">
+            <input type="checkbox" id="cookieAcceptAll">
+            <span><strong>Приймаю всі типи cookie.</strong> Детальніше — в <a href="/privacy-policy">політиці конфіденційності</a> та <a href="/terms-of-use">умовах використання</a>.</span>
+        </label>
+
+        <button id="cookieAcceptBtn" class="btn" type="button" disabled>Продовжити</button>
+    </div>
+</div>
+<script>
+(function () {
+    var box = document.getElementById('cookieConsent');
+    var ageBox = document.getElementById('ageConfirm');
+    var cookieBox = document.getElementById('cookieAcceptAll');
+    var btn = document.getElementById('cookieAcceptBtn');
+    if (!box || localStorage.getItem('cookie_consent')) return;
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+    function update() { btn.disabled = !(ageBox.checked && cookieBox.checked); }
+    ageBox.addEventListener('change', update);
+    cookieBox.addEventListener('change', update);
+    btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        localStorage.setItem('cookie_consent', '1');
+        localStorage.setItem('age_confirmed', '1');
+        box.hidden = true;
+        document.body.style.overflow = '';
+    });
+})();
+</script>
