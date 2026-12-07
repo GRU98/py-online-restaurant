@@ -154,3 +154,19 @@ section.animate-in, .animate-in { opacity: 1; transform: none; }
     .checkout__summary { position: static; order: -1; }
     .choices { grid-template-columns: 1fr; }
 }
+
+.notfound { padding: 2rem 0 4rem; }
+.notfound__code {
+    margin: 0 0 0.5rem;
+    max-width: none;
+    font-family: var(--font-display);
+    font-size: clamp(5rem, 18vw, 11rem);
+    font-weight: 800;
+    line-height: 1;
+    background: linear-gradient(180deg, var(--gold-light), var(--gold-dim));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.notfound h1 { margin-bottom: 1rem; }
+.notfound__actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.6rem; }
