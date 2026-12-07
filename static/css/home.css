@@ -232,3 +232,7 @@
 .hero__status[hidden] { display: none; }
 .hero__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
 .hero__status.is-closed .hero__dot { background: var(--crimson-light); box-shadow: 0 0 10px var(--crimson-light); }
+
+.hero__lead-line { display: block; }
+
+#menu { scroll-margin-top: calc(var(--nav-h) - 1px); }

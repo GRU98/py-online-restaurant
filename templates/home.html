@@ -13,7 +13,7 @@
         <h1 class="hero__title" aria-label="СМАКОК">
             {% for ch in "СМАКОК" %}<span class="hero__ch" aria-hidden="true"><span style="--i:{{ loop.index0 }}">{{ ch }}</span></span>{% endfor %}
         </h1>
-        <p class="hero__lead">Бургери, шейки та вогонь. Французький бульвар, Харків.</p>
+        <p class="hero__lead">Бургери, шейки та вогонь.<span class="hero__lead-line">Французький бульвар, Харків.</span></p>
         <p class="hero__status" id="heroStatus" hidden><span class="hero__dot" aria-hidden="true"></span><span id="heroStatusText"></span></p>
         <a class="btn" href="#menu">Подивитись меню</a>
     </div>
